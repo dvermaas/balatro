@@ -329,6 +329,8 @@ pub struct RoundState<'a> {
     /// lab (`round-search-crimson`): Crimson Heart's jokers it may pick (positions; empty = off) and the one it holds
     pub crimson_live: Vec<usize>,
     pub crimson_prev: Option<usize>,
+    /// lab (`rs-oracle`, a measurement only): `deck` is drawn in its real order (next card last), not shuffled
+    pub known_order: bool,
 }
 
 fn take(h: &mut Vec<Info>, cards: &[usize]) {
@@ -483,6 +485,18 @@ pub fn round_search_full(acts: &[RootAct], st: &RoundState, scorer: &jokers::Sco
     best
 }
 
+/// Lab `rs-oracle`: which first moves clear the round when the coming cards are known (`st.known_order`), each played
+/// out under several continuation rules. No honest player has this: it bounds what better round play could win.
+pub fn oracle_hits(acts: &[RootAct], st: &RoundState, scorer: &jokers::Scorer, grid: Option<&[Vec<jokers::Scorer>]>, allow: &hands::BossAllow, track: bool) -> Vec<bool> {
+    let mut out = vec![false; acts.len()];
+    for pace in [1.0, 0.0, 0.5, 0.7, 1.5, 3.0, 1e18] {
+        for (o, h) in out.iter_mut().zip(round_search_pace(acts, st, scorer, grid, None, None, allow, track, 1, pace)) {
+            *o |= h[0];
+        }
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments)]
 fn round_search_pace(acts: &[RootAct], st: &RoundState, scorer: &jokers::Scorer, grid: Option<&[Vec<jokers::Scorer>]>,
     make: Option<&dyn Fn(i64, i64, u32) -> jokers::Scorer>, cmake: Option<&dyn Fn(i64, i64, usize) -> jokers::Scorer>,
@@ -491,7 +505,11 @@ fn round_search_pace(acts: &[RootAct], st: &RoundState, scorer: &jokers::Scorer,
     let mut ccache: std::collections::HashMap<(i64, i64, usize), jokers::Scorer> = std::collections::HashMap::new();
     let crimson = cmake.is_some() && !st.crimson_live.is_empty();
     let mut deck: Vec<Info> = st.deck.to_vec();
-    sort_by_card_key(&mut deck);
+    if st.known_order {
+        deck.reverse();
+    } else {
+        sort_by_card_key(&mut deck);
+    }
     let mut hits = vec![vec![false; samples]; acts.len()];
     let mut rng = Random::new_int(24024);
     let d2n = crate::experiment::get().rs_depth2;
@@ -499,7 +517,9 @@ fn round_search_pace(acts: &[RootAct], st: &RoundState, scorer: &jokers::Scorer,
         && st.hands_left <= crate::experiment::get().rs_depth2_hl;
     for si in 0..samples {
         let mut order: Vec<usize> = (0..deck.len()).collect();
-        rng.shuffle(&mut order);
+        if !st.known_order {
+            rng.shuffle(&mut order);
+        }
         for (a, act) in acts.iter().enumerate() {
             let mut h: Vec<Info> = st.hand.to_vec();
             let mut next = 0usize;

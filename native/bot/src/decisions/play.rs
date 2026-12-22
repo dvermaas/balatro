@@ -440,7 +440,7 @@ fn leaf_search_pick(gs_: &Value, js: &[Value], keep: &HashSet<usize>) -> Option<
     let ls = gs::mget(area(gs_, "hand"), "limit");
     let hand_size = if gs::truthy(ls) { gs::int(ls) as usize } else { hand.len() };
     let st = odds::RoundState { hand: &hand, deck: &deck, need: gs::num(gs::get(&info, "chips_still_needed")), hands_left: hl,
-        discards_left: dl, hand_size, cap, serpent: false, bell: false, hook: false, crimson_live: vec![], crimson_prev: None };
+        discards_left: dl, hand_size, cap, serpent: false, bell: false, hook: false, crimson_live: vec![], crimson_prev: None, known_order: false };
     let allow = BossAllow::new(&levels, "");
     let samples = crate::experiment::get().round_search.max(32);
     let mut best: Option<(f64, usize)> = None;
@@ -853,6 +853,7 @@ pub fn selecting_hand(bot: &mut JevBot, gs_: &Value) -> Result<(), Stop> {
     };
     let mut best = if p_play >= bar { argmax(&pp) } else { argmax(&dp) };
     let rs = crate::experiment::get().round_search;
+    let mut oracle_cards: Option<Vec<usize>> = None; // lab (`rs-oracle`): a clearing discard outside the usual options
     if rs > 0 && gs::int(gs::get(gs_, "ante_num")) <= crate::experiment::get().round_search_to && (crate::experiment::get().round_search_bell_hook || !matches!(boss.as_str(), "Cerulean Bell" | "The Hook"))
         && (crate::experiment::get().round_search_boss || !matches!(boss.as_str(), "The Mouth" | "The Eye")) && play_opts.len() + disc_opts.len() > 1 {
         // v64: play each first move out to the end of the round on shuffled draws (not under The Mouth and The Eye
@@ -862,7 +863,7 @@ pub fn selecting_hand(bot: &mut JevBot, gs_: &Value) -> Result<(), Stop> {
         let hand_size = if gs::truthy(ls) { gs::int(ls) as usize } else { hand.len() };
         let st = odds::RoundState { hand: &infos, deck: &deck, need: gs::num(gs::get(&info, "chips_still_needed")) * margin,
             hands_left: hands_left as i64, discards_left: if disc_opts.is_empty() { 0 } else { dl as i64 }, hand_size, cap,
-            serpent: boss == "The Serpent", bell: boss == "Cerulean Bell", hook: boss == "The Hook", crimson_live: vec![], crimson_prev: None };
+            serpent: boss == "The Serpent", bell: boss == "Cerulean Bell", hook: boss == "The Hook", crimson_live: vec![], crimson_prev: None, known_order: false };
         // lab (`round-search-crimson`): Crimson Heart disables a random other joker after each play; with exactly one
         // joker debuffed now (the one it holds), each later simulated play is scored with its pick instead
         let jcards: Vec<Value> = cards_of(gs_, "jokers").to_vec();
@@ -926,6 +927,32 @@ pub fn selecting_hand(bot: &mut JevBot, gs_: &Value) -> Result<(), Stop> {
                 best = keys[bi].clone();
             }
         }
+        if crate::experiment::get().rs_oracle {
+            // lab (`rs-oracle`, a measurement only): with the coming cards known, every discard of up to `cap` cards joins
+            // the options; a move that clears replaces the usual choice when that one does not
+            let st = odds::RoundState { known_order: true, crimson_live: vec![], ..st };
+            let mut acts = acts;
+            let own = acts.len();
+            if st.discards_left > 0 {
+                for m in 1u32..(1 << infos.len().min(16)) {
+                    if m.count_ones() as usize <= cap {
+                        acts.push(odds::RootAct::Discard((0..infos.len()).filter(|i| m >> i & 1 == 1).collect()));
+                    }
+                }
+            }
+            let hit = odds::oracle_hits(&acts, &st, &scorer, grid.as_deref(), &allowed, crate::experiment::get().round_search_boss);
+            let cur = keys.iter().position(|k| **k == best);
+            let found = hit.iter().position(|&x| x);
+            bot.emit("oracle", json!({"clears": hit.iter().filter(|&&x| x).count(), "own": hit[..own].iter().filter(|&&x| x).count(), "of": hit.len()}));
+            if let (Some(f), false) = (found, cur.is_some_and(|c| hit[c])) {
+                if f < own {
+                    best = keys[f].clone();
+                } else if let odds::RootAct::Discard(c) = &acts[f] {
+                    best = "discard_oracle".to_string();
+                    oracle_cards = Some(c.clone());
+                }
+            }
+        }
     }
     let mut options = Map::new();
     for (k, p) in &play_opts {
@@ -953,8 +980,10 @@ pub fn selecting_hand(bot: &mut JevBot, gs_: &Value) -> Result<(), Stop> {
         bot.record_decision("move", gs_, &json!(best), &json!(["play", {"cards": cards}]), &options, &probs, &conf, &meta, "prob");
         do_play(bot, gs_, hand, &idx_list(&cards))?;
     } else {
-        let cards = gs::get(disc_opts.iter().find(|(k, _)| *k == best).unwrap().1, "cards").clone();
-        let mut cards = super::adjust_discard(gs_, hand, idx_list(&cards));
+        let mut cards = match oracle_cards {
+            Some(c) => c,
+            None => super::adjust_discard(gs_, hand, idx_list(gs::get(disc_opts.iter().find(|(k, _)| *k == best).unwrap().1, "cards"))),
+        };
         if let Some(f) = allowed.forced.filter(|f| !cards.contains(f)) {
             // v54: Cerulean Bell's card is always selected, so it goes with any discard (the game refuses one
             // without it; the rollouts' discard does the same)

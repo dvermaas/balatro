@@ -87,6 +87,7 @@ macro_rules! py_note {
 
 /// What changed in this version, newest first; each note ends "Based on: " + the one before.
 pub const VERSION_NOTE: &str = concat!(
+    "v77 + lab tooling (plays unchanged): rs-oracle lets the round search see the real draw order, to measure how much better round play could win (never for play). Based on: ",
     "v77 + lab tooling (plays unchanged): rollout-swap=M lets forecast rollouts with full joker slots sell their least valued joker for a shop joker worth M more. Based on: ",
     "v77 + lab tooling (plays unchanged): JEVLAB_RLADVISE=B: in the JEVLAB_RLANTES antes v77 plays but the rlcore network may replace each of its actions outside rounds (B added to v77's logit; the engine's step hook can veto a step to probe the bot's action). Based on: ",
     "v77 + lab tooling (plays unchanged): fc-salt=S salts the forecast rollouts' seeds (a replay of the run with other rollout luck). Based on: ",
