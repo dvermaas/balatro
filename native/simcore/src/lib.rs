@@ -1164,10 +1164,63 @@ pub static ROLLOUT_VALUE: std::sync::OnceLock<fn(&str) -> f64> = std::sync::Once
 /// Lab (`rollout-free-first`): a free (tag) joker is bought before the priciest one.
 pub static FREE_FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Lab (`rollout-swap=M`): with the joker slots full, rollouts sell their least valued joker (ROLLOUT_VALUE plus its
+/// edition's, ROLLOUT_EDITION_VALUE) for an affordable shop joker worth at least M more. Off: NaN. Without it a rollout's
+/// build is final once the slots fill (ante 4-5 in most games), whatever its shops offer.
+pub static ROLLOUT_SWAP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x7FF8000000000000); // NaN
+pub static ROLLOUT_EDITION_VALUE: std::sync::OnceLock<fn(&str) -> f64> = std::sync::OnceLock::new();
+
+/// A joker's learned value for `rollout-swap`: the table's by key, plus its edition's.
+fn swap_value(j: &rumbot_sim::jokers::JokerRef) -> f64 {
+    let j = j.borrow();
+    let key = rumbot_sim::joker_data::joker_row(j.spec.name).map_or("", |r| r.key);
+    ROLLOUT_VALUE.get().map_or(0.0, |f| f(key)) + ROLLOUT_EDITION_VALUE.get().map_or(0.0, |f| f(&j.edition.as_str().to_uppercase()))
+}
+
+/// One `rollout-swap`: sells and buys, or returns false when no shop joker beats the weakest sellable one by `margin`.
+/// Kept: Negative jokers (selling one frees no slot), eternal ones, and any that grew past its starting counter (the
+/// table values a fresh copy).
+fn rollout_swap(g: &mut GameState, margin: f64, floor: i32) -> bool {
+    let weakest = g.jokers.iter().enumerate()
+        .filter(|(_, j)| {
+            let j = j.borrow();
+            !j.eternal && j.edition != rumbot_sim::cards::Edition::Negative && j.counter <= j.spec.init_counter
+        })
+        .map(|(i, j)| (i, swap_value(j)))
+        .min_by(|a, b| a.1.total_cmp(&b.1));
+    let Some((out, worst)) = weakest else { return false };
+    let money = g.money + g.sell_value(&g.jokers[out]);
+    let Some(shop) = g.shop.as_ref() else { return false };
+    let best = shop.slots.iter().enumerate()
+        .filter(|(_, sl)| sl.joker.is_some() && money - g.slot_price(sl) >= floor)
+        .map(|(i, sl)| (i, swap_value(sl.joker.as_ref().unwrap())))
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
+    let Some((buy, value)) = best else { return false };
+    if value < worst + margin {
+        return false;
+    }
+    let sell = Action::at(ActionType::SellJoker, out as i32);
+    if !g.is_legal(&sell) {
+        return false;
+    }
+    g.step(&sell);
+    let a = Action::at(ActionType::Buy, buy as i32);
+    if !g.is_legal(&a) {
+        return false;
+    }
+    g.step(&a);
+    true
+}
+
 fn rollout_shop(g: &mut GameState) {
     let floor = ROLLOUT_SHOP_FLOOR.load(std::sync::atomic::Ordering::Relaxed);
+    let swap = f64::from_bits(ROLLOUT_SWAP.load(std::sync::atomic::Ordering::Relaxed));
     loop {
         if (g.jokers.len() as i32) >= g.joker_slots() {
+            // each swap takes a joker out of the shop, so this ends
+            if !swap.is_nan() && rollout_swap(g, swap, floor) {
+                continue;
+            }
             break;
         }
         let Some(shop) = g.shop.as_ref() else { return };
