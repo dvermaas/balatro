@@ -94,8 +94,8 @@ git history up to `4628654`. See README.md for setup.
   saved lab rows (seconds; v77 games replay row for row on it). Don't ask the user for the real file unless JEV games
   are planned: Spectral cards, legendary jokers, skip tags and a few vouchers carry our own wording.
 - 4 cores, no GPU; background tasks stop after 2 h, so split lab runs into chunks (~150 seeds an hour with the
-  round search) and pin the binary in `runs/_rl/bin/`. The RL scripts need a venv with torch and numpy
-  (`python3 -m venv ~/rlvenv && ~/rlvenv/bin/pip install torch numpy`).
+  round search) and pin the binary in `runs/_rl/bin/`. The RL scripts need torch, numpy and scipy in
+  `~/rlvenv`: run `scripts/rl/setup_env.sh` (conda-forge's CPU build, 30 s; PyPI's torch pulls 3 GB of GPU libraries at 0.3 MB/s).
 - `JEVLAB_EXP=fc-salt=S` replays v77 with other rollout luck (its self-disagreement is the noise floor of a
   paired comparison).
 

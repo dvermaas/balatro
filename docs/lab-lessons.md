@@ -1297,11 +1297,18 @@ What to trust:
   of headroom over ~55 forecast shops a game is ~0.4 points a decision; 5 options x 32 finishes x 200 decisions is ~22 h
   and knows the average edge to +-1.0 (3 x 64 x 600: 80 h, +-0.4). The flips already gave the average: the next option is
   worse (394/494 of 6,869).
-- **A strong player inside the forecast is affordable** (open, first choice). The forecast's player wins ~2% of games on its
-  own (a v77 clone's shops with its rounds: 11 of 450); v77 is one step of improvement on that. The PPO item network with
-  v77's rounds, no search, wins 224 of 450 and plays a whole game in 1.2 CPU s (16 games timed), 55% of it in `rl.v77_order`
-  (joker order) and 13% in the discard odds, so well under 1 s is in reach. Finishing the run with it and counting wins
-  replaces "bosses survived, then a tail value", so a better player should not make waiting look free, the way
-  `rollout-swap` did. Gate before building the bot: at ~200 ante-5 shops of logged v77 games, 64 finishes each (under an
-  hour), does its win share predict v77's result better than v77's own forecast? If not, stop.
+- **A strong player inside the forecast: built, then dropped by arithmetic** (2026-12-22). `JEVLAB_FORK=n:m:every` forks the
+  process at a shop decision and finishes the run n times per option with the PPO item network (`experiment::fast_play`), and m
+  times with v77 when the two disagree; with `:play=<bar>` the game takes the network's option. It works (the parent game
+  stays v77's), but a finish is one win/loss bit: +-2 points between two options needs ~840 finishes each at ~0.3 s, and the
+  headroom is ~0.4 points a decision, so one played game costs ~17 CPU hours. The gate could not have seen an effect of a
+  plausible size either. A bit per finish only pays when it is averaged over many similar decisions, which is what policy
+  gradients do. Left as a lab mode.
+- **`fast-play`: the network's games at half the cost** (2026-12-22; `JEVLAB_EXP=fast-play` with `JEVLAB_RLORDER=dagger`). v77's
+  rounds without the round search, 3 samples for the joker order (12) and 12 for the discard odds (32), the last act's
+  state reused, records in memory. The item network wins 218 of 450 with it (224 without the cuts) at 0.52 instead of 1.01
+  CPU s a game: 8 sampled games/s on 4 cores. The item network's attention now runs over the owned jokers only (same
+  outputs, a learner step 0.11 instead of 1.0 s). Together ~20,000 trained games an hour against ~6,700.
+- **PPO at scale** (running, `rl-big`: from `ppo-item` iteration 55, 3,200 games an iteration instead of 800, lr 3e-4, batch
+  4,096, `fast-play`). Every run so far saw 30-57,000 games; the noise argument above says the plateau may be the batch size.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
