@@ -1284,7 +1284,12 @@ What to trust:
 - **The same swap with an 8-boss horizon** (`fc-bosses=8,rollout-swap=0.2`), c2k 0-224: 122 vs 130 wins (33/41); against
   the mean of v77's four plays -6.8 +- 3.0 points (z = -2.28), rerolls 7.2 a game. Looking to the end of the run does not
   make waiting look costly. Stopped at 225; the line (better-shopping rollouts) is closed for v77's tuning.
-- **A third of v77's losses are near misses** (c2k 0-899: 112 of 339 end at 80% of the target or more, 78 of them at antes
-  7-8, only 6 on Violet Vessel): 12% of all games. Replaying those last rounds under other shuffles would show how
-  many better round play could win, before building anything.
+- **Round play has little left to give** (`rs-oracle`, 2026-12-22; a measurement, never a player). A third of v77's losses
+  are near misses (c2k 0-899: 112 of 339 end at 80% of the target or more), so: how many could better round play win? With
+  the flag the bot sees the real draw order; when any line it checks clears (its own options plus every discard, each
+  under seven play-on rules) it takes one, else it plays as v77. Its clearing calls held in 117 of 117 rounds.
+  c2k 0-224: **144 wins vs a mean of 137.2** over v77's four plays (+3.0 +- 2.5 points); vs the paired play 144 vs 130 (19/5).
+  Violet Vessel still kills 21 (v77: 15-21), ante-8 losses 38 (33-38). So even knowing every card, ~36% of runs die: their
+  builds cannot score enough. A fair round player gets part of +3 points at most; the lever is the build. Caveats: not a
+  full search (plays limited to v77's options, no joker growth within the round, off under The Mouth and The Eye).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
