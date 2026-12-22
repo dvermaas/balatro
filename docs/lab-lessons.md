@@ -1284,12 +1284,13 @@ What to trust:
 - **The same swap with an 8-boss horizon** (`fc-bosses=8,rollout-swap=0.2`), c2k 0-224: 122 vs 130 wins (33/41); against
   the mean of v77's four plays -6.8 +- 3.0 points (z = -2.28), rerolls 7.2 a game. Looking to the end of the run does not
   make waiting look costly. Stopped at 225; the line (better-shopping rollouts) is closed for v77's tuning.
-- **Round play has little left to give** (`rs-oracle`, 2026-12-22; a measurement, never a player). A third of v77's losses
-  are near misses (c2k 0-899: 112 of 339 end at 80% of the target or more), so: how many could better round play win? With
-  the flag the bot sees the real draw order; when any line it checks clears (its own options plus every discard, each
-  under seven play-on rules) it takes one, else it plays as v77. Its clearing calls held in 117 of 117 rounds.
-  c2k 0-224: **144 wins vs a mean of 137.2** over v77's four plays (+3.0 +- 2.5 points); vs the paired play 144 vs 130 (19/5).
-  Violet Vessel still kills 21 (v77: 15-21), ante-8 losses 38 (33-38). So even knowing every card, ~36% of runs die: their
-  builds cannot score enough. A fair round player gets part of +3 points at most; the lever is the build. Caveats: not a
-  full search (plays limited to v77's options, no joker growth within the round, off under The Mouth and The Eye).
+- **Round play's ceiling is about +5 points** (`rs-oracle`, 2026-12-22; a measurement, never a player). A third of v77's
+  losses are near misses (c2k 0-899: 112 of 339 end at 80% of the target or more), so: how many could better round play
+  win? With the flag the bot sees the real draw order; when any line it checks clears (its own options plus every discard,
+  each under seven play-on rules) it takes one, else it plays as v77. Its clearing calls held in 117 of 117 rounds.
+  c2k 0-449: **292 wins vs a mean of 268.2** over v77's four plays (+5.3 +- 1.7 points, z = 3.05); vs the paired play 292 vs
+  268 (35/11). (The first 225 seeds alone said +3.0 +- 2.5.) It saves runs at antes 1-5 (19 lost vs 32-38); losses at ante
+  8 (69 vs 66-80) and to Violet Vessel (34 vs 30-37) do not move. 35% of runs die even knowing every card: their builds
+  cannot score enough. A fair round player gets only part of the +5. Caveats: not a full search (plays limited to v77's
+  options, no joker growth within the round, off under The Mouth and The Eye), so the true ceiling is somewhat higher.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
