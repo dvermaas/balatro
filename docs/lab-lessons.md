@@ -1281,6 +1281,9 @@ What to trust:
   number of buys: a forecast that expects to fix the build later pays less for fixing it now. Same direction as
   `rollout-easy=1.15`: v77's tuning leans on a pessimistic forecast. 29.8 s a game vs 19. Dropped at the 3-boss
   horizon. The PPO network as the rollouts' shopper would push the same way, so it needs a reason to do better first.
+- **The same swap with an 8-boss horizon** (`fc-bosses=8,rollout-swap=0.2`), c2k 0-224: 122 vs 130 wins (33/41); against
+  the mean of v77's four plays -6.8 +- 3.0 points (z = -2.28), rerolls 7.2 a game. Looking to the end of the run does not
+  make waiting look costly. Stopped at 225; the line (better-shopping rollouts) is closed for v77's tuning.
 - **A third of v77's losses are near misses** (c2k 0-899: 112 of 339 end at 80% of the target or more, 78 of them at antes
   7-8, only 6 on Violet Vessel): 12% of all games. Replaying those last rounds under other shuffles would show how
   many better round play could win, before building anything.
