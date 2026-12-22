@@ -1311,4 +1311,8 @@ What to trust:
   outputs, a learner step 0.11 instead of 1.0 s). Together ~20,000 trained games an hour against ~6,700.
 - **PPO at scale** (running, `rl-big`: from `ppo-item` iteration 55, 3,200 games an iteration instead of 800, lr 3e-4, batch
   4,096, `fast-play`). Every run so far saw 30-57,000 games; the noise argument above says the plateau may be the batch size.
+  First 5 policy iterations (16,000 games): sampled wins 39.7, 40.2, 39.0, 40.8, 40.7% (SE 0.9), held out 156 -> 151 of 300: flat
+  so far. Its iteration 6 on 800 e16k seeds by sampling temperature: 1.0 331 wins, 0.6 383, 0.35 405, argmax 411. So the
+  temperature-1 exploration every run trained under costs 10 points, half of that temperature about 2: `rl-cool` goes on
+  from it with the logits doubled (`scripts/rl/cool.py`) and the entropy bonus cut from 0.003 to 0.001.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
