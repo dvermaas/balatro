@@ -327,6 +327,8 @@ pub struct RunRecorder {
     /// write the full gamestate per decision to states.jsonl.gz (on by default; the lab, which reads
     /// only decisions.jsonl and deletes the run, turns it off)
     pub raw_states: bool,
+    /// Lab (`fast-play`): events are kept here, decisions without the state and options, and not written to disk.
+    pub mem: Option<Vec<Value>>,
 }
 
 /// Python `RunRecorder.list_runs(limit)` on `root`: the summary.json of each run dir, newest first (dir names
@@ -390,6 +392,7 @@ impl RunRecorder {
             dir: None,
             conf_sum: 0.0,
             raw_states: true,
+            mem: None,
         }
     }
 
@@ -457,7 +460,12 @@ impl RunRecorder {
     /// write(ev): append the event and update the run's counters.
     pub fn write(&mut self, ev: &Value) {
         let Some(dir) = self.dir.as_ref().filter(|_| self.run.is_some() && !muted()) else { return };
-        append_text(&dir.join("decisions.jsonl"), &text_out(&(dumps(ev) + "\n")));
+        if let Some(m) = self.mem.as_mut() {
+            let slim = |o: &Map<String, Value>| o.iter().filter(|(k, _)| !matches!(k.as_str(), "state_sent" | "options" | "instructions" | "probs")).map(|(k, v)| (k.clone(), v.clone())).collect();
+            m.push(ev.as_object().map_or(Value::Null, |o| Value::Object(slim(o))));
+        } else {
+            append_text(&dir.join("decisions.jsonl"), &text_out(&(dumps(ev) + "\n")));
+        }
         let kind = get(ev, "kind");
         match kind.as_str() {
             Some("decision") => {
@@ -481,7 +489,9 @@ impl RunRecorder {
                 let bq = r.get_mut("by_question").unwrap().as_object_mut().unwrap();
                 let c = as_count(bq.get(&q));
                 bq.insert(q, json!(c + 1));
-                self.save();
+                if self.mem.is_none() {
+                    self.save();
+                }
             }
             Some("forced") => bump(self.run.as_mut().unwrap(), "forced", 1),
             Some("error") => {

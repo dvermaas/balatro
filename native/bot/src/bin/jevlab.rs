@@ -703,6 +703,9 @@ fn play(seed: &str) -> Result<Value, String> {
     }
     let e = jevbot::experiment::get();
     bot.dec = jevbot::decisions::DecisionCfg::lab_with(e.fc_n.unwrap_or(64), e.fc_bosses.unwrap_or(3));
+    if jevbot::experiment::fast_play() && !want_trace {
+        bot.recorder.mem = Some(Vec::new());
+    }
     bot.recorder.raw_states = want_trace; // only decisions.jsonl is read back
     bot.act("start", Some(&json!({"seed": seed, "deck": "RED", "stake": "WHITE"}))).map_err(|e| format!("start: {e:?}"))?;
     let mut engine_won = false;
@@ -745,8 +748,11 @@ fn play(seed: &str) -> Result<Value, String> {
     }
     let dir = bot.recorder.dir().ok_or("no run dir")?.to_path_buf();
     let summ: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("summary.json")).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    let ev: Vec<Value> = std::fs::read_to_string(dir.join("decisions.jsonl")).map_err(|e| e.to_string())?
-        .lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect();
+    let ev: Vec<Value> = match bot.recorder.mem.take() {
+        Some(m) => m,
+        None => std::fs::read_to_string(dir.join("decisions.jsonl")).map_err(|e| e.to_string())?
+            .lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect(),
+    };
     let kind = |e: &Value| e["kind"].as_str().unwrap_or("").to_string();
     let blinds = ev.iter().filter(|e| kind(e) == "round_end" && num(&e["scored"]) >= if num(&e["target"]) != 0.0 { num(&e["target"]) } else { 1.0 }).count();
     let rerolls = ev.iter().filter(|e| kind(e) == "action" && e["method"] == "reroll").count();

@@ -331,6 +331,8 @@ pub struct JevBot {
     pub strategic_gate: Option<Box<dyn FnMut(&Value) -> bool>>,
     /// Lab (`JEVLAB_FORK`): may finish the run many times from a shop decision and change the pick
     pub fork_hook: Option<ForkHook>,
+    /// `last_state` is what the last act returned, so a `fast-play` step need not ask the game again.
+    state_fresh: bool,
     /// the round whose round_end the strategic path has emitted (it can visit ROUND_EVAL several times)
     pub _rl_round_end: Value,
 }
@@ -372,7 +374,7 @@ impl JevBot {
             _recent: vec![], _recent_seed: Value::Null, _forecast_cache: None, _item_forecast_cache: None,
             auto_actions: true, dec: crate::decisions::DecisionCfg::production(), event_hook: None,
             strategic: None,
-            strategic_gate: None, fork_hook: None, _rl_round_end: Value::Null,
+            strategic_gate: None, fork_hook: None, state_fresh: false, _rl_round_end: Value::Null,
         }
     }
 
@@ -408,6 +410,7 @@ impl JevBot {
             crate::readiness::reset_mix_cache();
         }
         let before = self.last_state.clone().unwrap_or_else(|| json!({}));
+        self.state_fresh = false;
         let result = self.game.call(method, params)?;
         if result.is_object() && result.get("state").is_some() {
             let mut snap = Self::_snapshot(&result, &before);
@@ -419,6 +422,7 @@ impl JevBot {
             data.extend(snap);
             self.emit("outcome", Value::Object(data));
             self.last_state = Some(result.clone());
+            self.state_fresh = true;
         }
         Ok(result)
     }
@@ -529,8 +533,13 @@ impl JevBot {
 
     /// `step()`: Ok(true) when something was done, Ok(false) in a transitional state.
     pub fn step(&mut self) -> Result<bool, Stop> {
-        let gs_ = self.game.call("gamestate", None)?;
-        self.last_state = Some(gs_.clone());
+        let gs_ = if self.state_fresh && crate::experiment::fast_play() {
+            self.last_state.clone().unwrap()
+        } else {
+            let g = self.game.call("gamestate", None)?;
+            self.last_state = Some(g.clone());
+            g
+        };
         let st = gs::get(&gs_, "state").as_str().map(String::from);
         if gs::truthy(&self._finished_seed) {
             if st.as_deref() == Some("MENU") {
