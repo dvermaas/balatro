@@ -16,6 +16,12 @@ use std::path::{Path, PathBuf};
 
 use crate::gs::truthy;
 
+/// Lab (`JEVLAB_FORK`): a forked copy of a game must not write into its parent's run dir.
+pub static MUTE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn muted() -> bool {
+    MUTE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Python text mode on Windows writes "\r\n" for every "\n" (decisions.jsonl, summary.json and the
 /// lines inside states.jsonl.gz), so the port does the same.
 #[cfg(windows)]
@@ -443,14 +449,14 @@ impl RunRecorder {
 
     /// write_raw(event_id, gs): full gamestate per Jev decision, one gzip member per call.
     pub fn write_raw(&self, event_id: i64, gs: &Value) {
-        let Some(dir) = self.dir.as_ref().filter(|_| self.run.is_some() && self.raw_states) else { return };
+        let Some(dir) = self.dir.as_ref().filter(|_| self.run.is_some() && self.raw_states && !muted()) else { return };
         let line = dumps(&json!({"id": event_id, "gs": gs})) + "\n";
         append_gz(&dir.join("states.jsonl.gz"), &text_out(&line), self.clock.time() as u32);
     }
 
     /// write(ev): append the event and update the run's counters.
     pub fn write(&mut self, ev: &Value) {
-        let Some(dir) = self.dir.as_ref().filter(|_| self.run.is_some()) else { return };
+        let Some(dir) = self.dir.as_ref().filter(|_| self.run.is_some() && !muted()) else { return };
         append_text(&dir.join("decisions.jsonl"), &text_out(&(dumps(ev) + "\n")));
         let kind = get(ev, "kind");
         match kind.as_str() {
@@ -512,6 +518,9 @@ impl RunRecorder {
     }
 
     fn save(&self) {
+        if muted() {
+            return;
+        }
         let mut s = String::new();
         dumps_indent(&Value::Object(self.run.clone().unwrap()), 0, &mut s);
         fs::write(self.dir.as_ref().unwrap().join("summary.json"), text_out(&s)).expect("write summary.json");

@@ -329,10 +329,17 @@ pub struct JevBot {
     /// Lab tooling (`JEVLAB_RLANTES`): when set, `strategic` decides only the states this returns true for; the rest go
     /// to the bot's own handlers, as without a hook.
     pub strategic_gate: Option<Box<dyn FnMut(&Value) -> bool>>,
+    /// Lab (`JEVLAB_FORK`): may finish the run many times from a shop decision and change the pick
+    pub fork_hook: Option<ForkHook>,
     /// the round whose round_end the strategic path has emitted (it can visit ROUND_EVAL several times)
     pub _rl_round_end: Value,
 }
 
+/// Lab (`JEVLAB_FORK`): one option of a forecast-backed shop decision: key, description, the forecast's gain over buying
+/// nothing in blinds, and its standard error (0, 0 for the fallback).
+pub type ForkOption = (String, String, f64, f64);
+/// Called with the options and the bot's pick; returns the pick to act on and an event to record (Null: none).
+pub type ForkHook = Box<dyn FnMut(&Value, &[ForkOption], usize) -> (usize, Value)>;
 pub type StrategicHook = Box<dyn FnMut(&Value, &str) -> Option<(String, Value)>>;
 
 impl JevBot {
@@ -365,7 +372,7 @@ impl JevBot {
             _recent: vec![], _recent_seed: Value::Null, _forecast_cache: None, _item_forecast_cache: None,
             auto_actions: true, dec: crate::decisions::DecisionCfg::production(), event_hook: None,
             strategic: None,
-            strategic_gate: None, _rl_round_end: Value::Null,
+            strategic_gate: None, fork_hook: None, _rl_round_end: Value::Null,
         }
     }
 

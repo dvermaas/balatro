@@ -747,7 +747,7 @@ pub fn selecting_hand(bot: &mut JevBot, gs_: &Value) -> Result<(), Stop> {
         let draw_count = |n: usize| -> i64 { if serpent { 3 } else { (hand_size - hand.len() as i64 + n as i64).max(0) } };
         let deck: Vec<Info> = cards_of(gs_, "cards").iter().map(card_info).collect();
         crate::prof::time("sh.odds_forecast", || odds::forecast(&mut discards, &infos, &deck, &factory, Allowed::Boss(&allowed),
-            gs::num(gs::get(&info, "chips_still_needed")) * margin, pace_f, DrawCount::Func(&draw_count), 32));
+            gs::num(gs::get(&info, "chips_still_needed")) * margin, pace_f, DrawCount::Func(&draw_count), if crate::experiment::fast_play() { 12 } else { 32 }));
         for d in discards.iter_mut() {
             let fits = build::fits(gs::get(d, "goal"), &b);
             let e = gs::num(gs::get(d, "expected_score"));
@@ -852,7 +852,7 @@ pub fn selecting_hand(bot: &mut JevBot, gs_: &Value) -> Result<(), Stop> {
         0.5
     };
     let mut best = if p_play >= bar { argmax(&pp) } else { argmax(&dp) };
-    let rs = crate::experiment::get().round_search;
+    let rs = if crate::experiment::fast_play() { 0 } else { crate::experiment::get().round_search };
     let mut oracle_cards: Option<Vec<usize>> = None; // lab (`rs-oracle`): a clearing discard outside the usual options
     if rs > 0 && gs::int(gs::get(gs_, "ante_num")) <= crate::experiment::get().round_search_to && (crate::experiment::get().round_search_bell_hook || !matches!(boss.as_str(), "Cerulean Bell" | "The Hook"))
         && (crate::experiment::get().round_search_boss || !matches!(boss.as_str(), "The Mouth" | "The Eye")) && play_opts.len() + disc_opts.len() > 1 {

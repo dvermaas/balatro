@@ -214,6 +214,7 @@ pub fn reset_mix_cache() {
 /// hand size + MIX_EXTRA from the deck (the scorer models Blueprint, Brainstorm and effect order), or None when
 /// no pairwise swap gains over 0.1% (hill-climbing from the current order). Up to 8 jokers; cached per game.
 pub fn best_joker_order(g: &Value, samples: usize) -> Option<Vec<usize>> {
+    let samples = if crate::experiment::fast_play() { 3 } else { samples };
     let js_cards = gs::cards_of(g, "jokers");
     let n = js_cards.len();
     if n < 2 || n > 8 {

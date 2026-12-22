@@ -351,6 +351,7 @@ dependencies = [
  "fancy-regex",
  "flate2",
  "jev_kernel",
+ "libc",
  "mimalloc",
  "pycompat",
  "regex",

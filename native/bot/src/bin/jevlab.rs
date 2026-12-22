@@ -484,6 +484,112 @@ fn snap(g: &Value) -> Value {
            "levels": levels, "deck": deck.len(), "enh": enh, "hand_size": g["hand"]["limit"], "vouchers": vouchers})
 }
 
+/// JEVLAB_FORK=<n>:<m>:<every>[:play=<bar>]: finish the run from a shop decision many times. At about one in <every>
+/// forecast-backed shop decisions (by a hash of the seed) each option is taken by <n> forked copies of the game, each
+/// with fresh luck (the same for every option) and the JEVLAB_RLPOLICY network deciding from there (no forecasts, no
+/// round search). When the option with the most wins is not v77's pick, both are finished <m> more times by v77 itself.
+/// The row's `fork` list holds every finish as blinds cleared (24 = won). With `play=<bar>` the game takes the
+/// network's option when it wins at least <bar> more often than v77's pick, and nothing is finished by v77.
+#[cfg(unix)]
+mod fork {
+    use super::*;
+    pub static CHILD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    pub struct Cfg {
+        pub n: usize,
+        pub m: usize,
+        pub every: u64,
+        pub play: Option<f64>,
+    }
+
+    pub fn cfg() -> Option<Cfg> {
+        let s = std::env::var("JEVLAB_FORK").ok()?;
+        let p: Vec<&str> = s.split(':').collect();
+        assert!(p.len() >= 3, "JEVLAB_FORK=<n>:<m>:<every>[:play=<bar>]");
+        let play = p.get(3).map(|x| x.strip_prefix("play=").and_then(|x| x.parse().ok()).expect("play=<bar>"));
+        Some(Cfg { n: p[0].parse().unwrap(), m: p[1].parse().unwrap(), every: p[2].parse().unwrap(), play })
+    }
+
+    pub fn exit(code: i32) -> ! {
+        unsafe { libc::_exit(code) }
+    }
+
+    /// Blinds cleared when the run is over (24: won); None while it goes on.
+    pub fn finished(g: &rumbot_sim::game::GameState) -> Option<i32> {
+        use rumbot_sim::game::Phase;
+        match g.phase {
+            Phase::Won => Some(24),
+            Phase::GameOver => Some(((g.ante - 1) * 3 + g.blind_index as i32).clamp(0, 23)),
+            _ => None,
+        }
+    }
+
+    /// One copy of the game: None in the copy (its luck redrawn from `salt`, the network in charge if `fast`), its
+    /// result in the parent (None if it crashed).
+    pub fn run(game: &Rc<RefCell<RumbotGame>>, fast: &std::cell::Cell<bool>, use_net: bool, salt: &str) -> Option<Option<i32>> {
+        let pid = unsafe { libc::fork() };
+        assert!(pid >= 0, "fork failed");
+        if pid == 0 {
+            CHILD.store(true, Ordering::SeqCst);
+            jevbot::recorder::MUTE.store(true, Ordering::SeqCst);
+            fast.set(use_net);
+            jevbot::experiment::FAST_PLAY.store(use_net, Ordering::SeqCst);
+            let mut rg = game.borrow_mut();
+            let g = rg.g.as_mut().unwrap();
+            g.rng = rumbot_sim::rng::RunRng::new(format!("{}|{salt}", g.seed));
+            g.rng.seeded("fork");
+            return None;
+        }
+        let mut st = 0;
+        unsafe { libc::waitpid(pid, &mut st, 0) };
+        Some(if libc::WIFEXITED(st) && libc::WEXITSTATUS(st) <= 24 { Some(libc::WEXITSTATUS(st)) } else { None })
+    }
+
+    pub fn hook(seed: &str, c: Cfg, game: Rc<RefCell<RumbotGame>>, fast: Rc<std::cell::Cell<bool>>) -> jevbot::jev_bot::ForkHook {
+        let seed = seed.to_string();
+        let mut k = 0u64;
+        Box::new(move |gs_, opts, cur| {
+            k += 1;
+            if CHILD.load(Ordering::SeqCst) || opts.len() < 2 || rumbot_sim::state::fnv1a64(format!("{seed}:{k}").as_bytes()) % c.every != 0 {
+                return (cur, Value::Null);
+            }
+            let t = std::time::Instant::now();
+            let mut net: Vec<Vec<Option<i32>>> = vec![Vec::new(); opts.len()];
+            for s in 0..c.n {
+                for o in 0..opts.len() {
+                    match run(&game, &fast, true, &format!("{k}:{s}")) {
+                        None => return (o, Value::Null),
+                        Some(r) => net[o].push(r),
+                    }
+                }
+            }
+            let share = |v: &[Option<i32>]| v.iter().filter(|x| **x == Some(24)).count() as f64 / v.len().max(1) as f64;
+            let mean = |v: &[Option<i32>]| v.iter().flatten().sum::<i32>() as f64 / v.iter().flatten().count().max(1) as f64;
+            let top = (0..opts.len()).fold(cur, |b, o| if (share(&net[o]), mean(&net[o])) > (share(&net[b]), mean(&net[b])) { o } else { b });
+            let secs = t.elapsed().as_secs_f64();
+            let mut v77: Vec<Vec<Option<i32>>> = vec![Vec::new(); 2];
+            if top != cur && c.play.is_none() {
+                for s in 0..c.m {
+                    for (j, o) in [cur, top].into_iter().enumerate() {
+                        match run(&game, &fast, false, &format!("{k}:v{s}")) {
+                            None => return (o, Value::Null),
+                            Some(r) => v77[j].push(r),
+                        }
+                    }
+                }
+            }
+            let pick = match c.play {
+                Some(bar) if share(&net[top]) >= share(&net[cur]) + bar => top,
+                _ => cur,
+            };
+            let ev = json!({"k": k, "ante": gs_["ante_num"], "round": gs_["round_num"], "money": gs_["money"], "cur": cur, "top": top, "pick": pick,
+                "opts": opts.iter().map(|o| json!([o.0, o.1.chars().take(60).collect::<String>(), o.2, o.3])).collect::<Vec<_>>(),
+                "net": net, "v77": v77, "net_s": r1(secs), "s": r1(t.elapsed().as_secs_f64())});
+            (pick, ev)
+        })
+    }
+}
+
 fn play(seed: &str) -> Result<Value, String> {
     let t0 = std::time::Instant::now();
     let tmp = std::env::temp_dir().join(format!("plab_{}_{}", seed, std::process::id()));
@@ -587,6 +693,14 @@ fn play(seed: &str) -> Result<Value, String> {
             mine
         }));
     }
+    #[cfg(unix)]
+    if let Some(c) = fork::cfg() {
+        assert!(rl_net().is_some() && rl_antes().is_none() && advisor.is_none(), "JEVLAB_FORK needs JEVLAB_RLPOLICY alone");
+        let fast = Rc::new(std::cell::Cell::new(false));
+        let f = fast.clone();
+        bot.strategic_gate = Some(Box::new(move |_| f.get()));
+        bot.fork_hook = Some(fork::hook(seed, c, rumbot.clone(), fast));
+    }
     let e = jevbot::experiment::get();
     bot.dec = jevbot::decisions::DecisionCfg::lab_with(e.fc_n.unwrap_or(64), e.fc_bosses.unwrap_or(3));
     bot.recorder.raw_states = want_trace; // only decisions.jsonl is read back
@@ -604,6 +718,12 @@ fn play(seed: &str) -> Result<Value, String> {
                     }
                     snaps.push(s);
                 }
+            }
+        }
+        #[cfg(unix)]
+        if fork::CHILD.load(Ordering::SeqCst) {
+            if let Some(code) = rumbot.borrow().g.as_ref().and_then(fork::finished) {
+                fork::exit(code);
             }
         }
         match jevbot::prof::time("bot.step", || bot.step()) {
@@ -681,6 +801,10 @@ fn play(seed: &str) -> Result<Value, String> {
     put("item_fc_s", json!(r1(ifs.iter().sum())));
     if let Some(f) = ev.iter().find(|e| kind(e) == "flip") {
         put("flip", f.clone());
+    }
+    let fk: Vec<Value> = ev.iter().filter(|e| kind(e) == "fork").cloned().collect();
+    if !fk.is_empty() {
+        put("fork", Value::Array(fk));
     }
     let ag: Vec<Value> = ev.iter().filter(|e| kind(e) == "agent").cloned().collect();
     if !ag.is_empty() {
@@ -780,6 +904,10 @@ fn main() {
                 let i = next.fetch_add(1, Ordering::SeqCst);
                 let Some(seed) = seeds.get(i) else { break };
                 let r = std::panic::catch_unwind(|| jevbot::prof::time("GAME", || play(seed))).unwrap_or_else(|p| Err(jevbot::replay::panic_msg(&*p)));
+                #[cfg(unix)]
+                if fork::CHILD.load(Ordering::SeqCst) {
+                    fork::exit(255); // a forked copy that did not end its run (an error or a panic) writes nothing
+                }
                 let row = r.unwrap_or_else(|e| json!({"seed": seed, "arm": arm(), "error": e}));
                 // JEVLAB_RMDIRS=1 (RL training): also drop the run dir of a game that errored (a finished game's
                 // is dropped anyway unless JEVLAB_TRACE)

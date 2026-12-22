@@ -9,6 +9,9 @@ license = "MIT"
 name = "jevbot"
 path = "src/lib.rs"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dependencies]
 jev_kernel = { path = "../kernel" }
 rumbot_sim = { path = "../rumbot" }

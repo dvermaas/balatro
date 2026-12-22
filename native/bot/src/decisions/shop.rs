@@ -1079,6 +1079,29 @@ pub fn shop(bot: &mut JevBot, gs: &Value) -> Result<(), Stop> {
             }
         }
     }
+    if bot.fork_hook.is_some() && fc.is_some() && items.iter().any(|it| _d(&it.obj).contains_key("_fc_delta")) {
+        // lab (`JEVLAB_FORK`): the forecast's best few items, the bot's pick and the fallback, each finished many times
+        let mut its: Vec<&Item> = items.iter().filter(|it| _d(&it.obj).contains_key("_fc_delta")).collect();
+        its.sort_by(|a, b| fnum(&b.obj, "_fc_delta", 0.0).total_cmp(&fnum(&a.obj, "_fc_delta", 0.0)));
+        its.truncate(4);
+        if let Some(it) = items.iter().find(|it| it.key == choice).filter(|it| its.iter().all(|x| x.key != it.key)) {
+            its.push(it);
+        }
+        let mut opts: Vec<crate::jev_bot::ForkOption> = its.iter().map(|it| (it.key.clone(), it.desc.clone(), fnum(&it.obj, "_fc_delta", 0.0), fnum(&it.obj, "_fc_se", 0.0))).collect();
+        opts.push((fallback.0.to_string(), String::new(), 0.0, 0.0));
+        if let Some(cur) = opts.iter().position(|o| o.0 == choice) {
+            let mut h = bot.fork_hook.take().unwrap();
+            let (pick, ev) = h(gs, &opts, cur);
+            bot.fork_hook = Some(h);
+            if !ev.is_null() {
+                bot.emit("fork", ev);
+            }
+            if pick != cur {
+                choice = opts[pick].0.clone();
+                action = its.get(pick).map_or_else(|| fallback.1.clone(), |it| it.action.clone());
+            }
+        }
+    }
     {
         // lab (`agent-dir=D`): an outside agent takes each forecast-backed shop decision (scripts/lab/agentq.py)
         if crate::experiment::get().agent_dir.is_some() && fc.is_some() && items.iter().any(|it| _d(&it.obj).contains_key("_fc_delta")) {

@@ -413,6 +413,9 @@ pub fn get() -> &'static Exp {
         simcore::ROLLOUT_EASY.store(e.rollout_easy.to_bits(), std::sync::atomic::Ordering::Relaxed);
         simcore::ROLLOUT_EASY_TO.store(e.rollout_easy_to, std::sync::atomic::Ordering::Relaxed);
         let _ = simcore::ROLLOUT_VALUE.set(joker_value);
+        if has("fast-play") {
+            FAST_PLAY.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         let _ = simcore::ROLLOUT_EDITION_VALUE.set(edition_value);
         simcore::ROLLOUT_SWAP.store(e.rollout_swap.unwrap_or(f64::NAN).to_bits(), std::sync::atomic::Ordering::Relaxed);
         simcore::FREE_FIRST.store(e.rollout_free_first, std::sync::atomic::Ordering::Relaxed);
@@ -428,6 +431,13 @@ pub fn get() -> &'static Exp {
 
 pub fn is_pair_joker(label: Option<&str>) -> bool {
     label.is_some_and(|l| PAIR_JOKERS.contains(&l))
+}
+
+/// Lab (`fast-play`; a forked copy under `JEVLAB_FORK`): rounds without the round search, with fewer samples for the joker
+/// order (3, not 12) and the discard odds (12, not 32): the player that finishes a run many times.
+pub static FAST_PLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn fast_play() -> bool {
+    FAST_PLAY.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// v61: the joker prior's weight, in blinds per unit of learned value.
