@@ -98,9 +98,12 @@ class ItemNet(nn.Module):
         held = dense(ho, hr * hc).view(Bn, hr, hc)
         shop = dense(so, sr * sc).view(Bn, sr, sc)
         slotj = dense(lo, lr * lc).view(Bn, lr, lc)
-        eh = self.E.weight[None] + self.fh(held)
-        es = self.E.weight[None] + self.fs(shop)
-        owned = (held[:, :, 0] > 0).float()
+        # only the owned jokers' rows enter the attention: K = the most any state of the batch owns, of ~150 (padded)
+        owned = held[:, :, 0] > 0
+        K = max(1, int(owned.sum(1).max()))
+        valid, key = owned.float().topk(K, dim=1)
+        valid = valid > 0
+        eh = self.E(key) + self.fh(held.gather(1, key[:, :, None].expand(-1, -1, hc)))
         c = self.ctx(h)
         is_swap = aa >= r0
         zero = torch.zeros_like(aa)
@@ -108,20 +111,19 @@ class ItemNet(nn.Module):
         sold = torch.where(is_swap, (aa - r0) // self.n_slots, zero)
         slot = torch.where(is_swap, (aa - r0) % self.n_slots, zero)
         in_key = torch.where(is_swap, slotj[rr, slot].argmax(1), buy_key)
-        e_in = es[rr, in_key]
-        e_out = eh[rr, sold] * is_swap[:, None].float()
+        e_in = self.E(in_key) + self.fs(shop[rr, in_key])
+        e_out = (self.E(sold) + self.fh(held[rr, sold])) * is_swap[:, None].float()
         cr = c[rr]
-        own = owned[rr].clone()
-        own[torch.arange(len(rr)), sold] *= (~is_swap).float()  # the sold joker is no longer owned
+        own = valid[rr] & ~(is_swap[:, None] & (key[rr] == sold[:, None]))  # the sold joker is no longer owned
         if self.attention:
             q = self.q(torch.cat([e_in, e_out, cr], 1))
-            kk = self.k(eh[rr])
-            att = (kk @ q[:, :, None])[:, :, 0] / np.sqrt(self.d)
-            att = att.masked_fill(own == 0, -1e9)
-            w = torch.softmax(att, 1) * (own.sum(1, keepdim=True) > 0).float()
+            att = (self.k(eh)[rr] * q[:, None, :]).sum(2) / np.sqrt(self.d)
+            att = att.masked_fill(~own, -1e9)
+            w = torch.softmax(att, 1) * own.any(1, keepdim=True).float()
             summ = (w[:, :, None] * eh[rr]).sum(1)
         else:
-            summ = (own[:, :, None] * eh[rr]).sum(1) / own.sum(1, keepdim=True).clamp(min=1)
+            of = own.float()
+            summ = (of[:, :, None] * eh[rr]).sum(1) / of.sum(1, keepdim=True).clamp(min=1)
         x = torch.cat([cr, e_in, e_out, summ, is_swap[:, None].float()], 1)
         s = self.score(x)[:, 0] + self.fam_bias[is_swap.long()]
         logits = logits.index_put((rr, aa), s)
