@@ -1293,4 +1293,15 @@ What to trust:
   8 (69 vs 66-80) and to Violet Vessel (34 vs 30-37) do not move. 35% of runs die even knowing every card: their builds
   cannot score enough. A fair round player gets only part of the +5. Caveats: not a full search (plays limited to v77's
   options, no joker growth within the round, off under The Mouth and The Eye), so the true ceiling is somewhat higher.
+- **Finishing real shop decisions many times under v77 is not worth its box time** (planned 2026-12-22, not run). 20 points
+  of headroom over ~55 forecast shops a game is ~0.4 points a decision; 5 options x 32 finishes x 200 decisions is ~22 h
+  and knows the average edge to +-1.0 (3 x 64 x 600: 80 h, +-0.4). The flips already gave the average: the next option is
+  worse (394/494 of 6,869).
+- **A strong player inside the forecast is affordable** (open, first choice). The forecast's player wins ~2% of games on its
+  own (a v77 clone's shops with its rounds: 11 of 450); v77 is one step of improvement on that. The PPO item network with
+  v77's rounds, no search, wins 224 of 450 and plays a whole game in 1.2 CPU s (16 games timed), 55% of it in `rl.v77_order`
+  (joker order) and 13% in the discard odds, so well under 1 s is in reach. Finishing the run with it and counting wins
+  replaces "bosses survived, then a tail value", so a better player should not make waiting look free, the way
+  `rollout-swap` did. Gate before building the bot: at ~200 ante-5 shops of logged v77 games, 64 finishes each (under an
+  hour), does its win share predict v77's result better than v77's own forecast? If not, stop.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
