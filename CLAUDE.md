@@ -89,8 +89,10 @@ git history up to `4628654`. See README.md for setup.
 - The container can be wiped without warning: everything outside git goes (runs/, native/target, Python venvs).
   Keep finished lab rows in git with `scripts/lab/stash.py save NAME` (to `docs/samples/cloud-lab/rows/`;
   `stash.py restore` brings them back) and checkpoints in `models/rl/`. Commit and push after each result.
-- Sim games need `runs/_loc/en-us.lua` (the game's text, never committed): after a wipe ask the user to attach it
-  to a message (the other two loc files are optional). Without it every game panics in `simtext::loc`.
+- Sim games need `runs/_loc/en-us.lua` (the game's text, never committed); without it every game panics in
+  `simtext::loc`. After a wipe run `python3 scripts/lab/rebuild_loc.py`: it rebuilds the file from the card text in our
+  saved lab rows (seconds; v77 games replay row for row on it). Don't ask the user for the real file unless JEV games
+  are planned: Spectral cards, legendary jokers, skip tags and a few vouchers carry our own wording.
 - 4 cores, no GPU; background tasks stop after 2 h, so split lab runs into chunks (~150 seeds an hour with the
   round search) and pin the binary in `runs/_rl/bin/`. The RL scripts need a venv with torch and numpy
   (`python3 -m venv ~/rlvenv && ~/rlvenv/bin/pip install torch numpy`).
