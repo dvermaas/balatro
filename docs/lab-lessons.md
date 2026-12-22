@@ -1270,8 +1270,20 @@ What to trust:
   untried: v77's forecast numbers as inputs to the network for the late shops (it then starts from v77's late game
   too; ~11 s a game, as v77's forecasts from ante 5 are the cheap ones). The limit is games, not cost per game: a +1 to
   +2 point gain needs several hundred thousand at this noise, a week on 4 cores. The policy as the shopper inside the
-  forecast's rollouts is not a fresh idea: rollouts have shopped since v60, which joker they buy did not matter
-  (`rollout-shop-first`, `rollout-shop-value`), nor did an 8-boss horizon or 128 rollouts on v75-v77, and a network
-  forward pass per rollout decision would cost several times the rollout itself. The policy for antes 1-4 inside full v77 is 35% faster
+  forecast's rollouts is untested (an earlier note here called it settled; see the next bullet). The policy for antes 1-4 inside full v77 is 35% faster
   and wins 544 against 561 on 900 seeds (log, "The policy's early game inside the full bot"): not a stand-in for v77.
+- **The simulated player inside the forecast stops building once its joker slots are full** (found 2026-12-22 by reading
+  `simcore::rollout_shop`, untested in play). It buys a joker only while a slot is free, then the top hand's planet: no
+  swaps, rerolls, packs or vouchers. In 798 v60 games the slots are full at the first shop of ante 3 / 4 / 5 / 6+ in
+  29 / 72 / 92 / 95%, while the real bot still adds 1.3 / 1.2 / 0.8 / 0.7 new jokers over antes 4 / 5 / 6 / 7. So from
+  ante 4-5 (where won and lost plays of a seed part) the forecast judges every option as if the build were final. The
+  "which joker the rollouts buy does not matter" tests (`rollout-shop-first`, `rollout-shop-value`) and the 8-boss
+  horizon ran on that player, so they say little about a player that keeps improving. Letting rollouts shop at all
+  was +139 wins in 4,000 (v60). Next: (1) swaps in the rollouts (sell the lowest-valued joker for a better affordable
+  one; same cost per game); (2) if that moves wins, the PPO item network as the rollouts' shopper (224 of 450 on its own,
+  ~45 us a decision). Risk: more optimistic rollouts have made shop calls worse before (`rollout-easy=1.15`), and the
+  rollouts' round player is weak (a v77 clone's shops win 11 of 450 with it, 83-99 with v77's rounds).
+- **A third of v77's losses are near misses** (c2k 0-899: 112 of 339 end at 80% of the target or more, 78 of them at antes
+  7-8, only 6 on Violet Vessel): 12% of all games. Replaying those last rounds under other shuffles would show how
+  many better round play could win, before building anything.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
