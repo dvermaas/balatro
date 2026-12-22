@@ -1315,4 +1315,8 @@ What to trust:
   so far. Its iteration 6 on 800 e16k seeds by sampling temperature: 1.0 331 wins, 0.6 383, 0.35 405, argmax 411. So the
   temperature-1 exploration every run trained under costs 10 points, half of that temperature about 2: `rl-cool` goes on
   from it with the logits doubled (`scripts/rl/cool.py`) and the entropy bonus cut from 0.003 to 0.001.
+  `rl-cool`, 5 more iterations (16,000 games): sampled 49.8, 47.6, 47.0, 48.4, 46.8% (SE 0.9), entropy 0.21 -> 0.24: no climb
+  either. Larger batches alone do not move the plateau. Next, before any more hours of it: `scripts/rl/off_test.py`, which
+  updates the policy on half of 16,000 fixed games and scores the update on the other half, to see whether an update helps
+  at all and which learner settings help most.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
