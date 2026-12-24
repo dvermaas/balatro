@@ -9,7 +9,11 @@ return is the win alone), with its standard error over games. In-sample is the s
 Critics are cross-fitted inside the training fold (never trained on a game they score, held-out games included).
 
 keys: lam (0.95), lr (3e-4), ep (4), bs (4096), n (training games, 0 = the fold), reward (mix = progress + win, win),
-critic (small, full, none), clip (0.2), ent (0), seed.
+critic (small, full, none), clip (0.2), ent (0), seed, train (all; heads = everything but the observation embedding;
+item = the joker scorer only), wd (AdamW weight decay toward the old weights, 0).
+
+Per-game gains are kept in DIR/cache/res_NAME.npy; "summary" instead of the settings prints them all, each paired with the
+first. Critics' values are cached, so settings can run as parallel processes (OMP_NUM_THREADS=1) once they exist.
 """
 import copy
 import os
@@ -160,14 +164,44 @@ def fit_value(ds, kind, rows, y, Xs, seed=0):
 
 def gain(ds, gm, lp0, lp1, base_adv):
     """Mean over games of the sum of (ratio - 1) x advantage, its SE, and the KL."""
-    x = (np.exp(lp1 - lp0) - 1.0) * base_adv
+    x = (np.minimum(np.exp(lp1 - lp0), 5.0) - 1.0) * base_adv  # a few ratios explode: cut at 5
     g = ds["game"][gm.rows]
     s = np.bincount(g, weights=x, minlength=len(ds["game_won"]))[gm.games]
     return s, float((lp0 - lp1).mean())
 
 
+class Pull(torch.optim.Adam):
+    """Adam plus a pull toward the starting weights (decoupled, like AdamW's decay toward zero)."""
+
+    def __init__(self, ps, lr, wd):
+        super().__init__(ps, lr=lr)
+        self.k, self.start = lr * wd, [q.detach().clone() for q in ps]
+        self.ps = ps
+
+    def step(self, closure=None):
+        super().step(closure)
+        if self.k:
+            with torch.no_grad():
+                for q, z in zip(self.ps, self.start):
+                    q.lerp_(z, min(1.0, self.k))
+
+
+def summary(name):
+    d = os.path.join(T.ROOT, "runs/_rl/off", name, "cache")
+    fs = sorted((f for f in os.listdir(d) if f.startswith("res_")), key=lambda f: os.path.getmtime(os.path.join(d, f)))
+    R0 = {f[4:-4]: np.load(os.path.join(d, f)) for f in fs}
+    base = next(iter(R0.values()))[2:]
+    print(f"{'setting':30s} {'held-out gain':>16s} {'vs first':>16s} {'in-sample':>9s} {'KL':>7s}")
+    for k, v in sorted(R0.items(), key=lambda kv: -kv[1][2:].mean()):
+        s, n = v[2:], len(v) - 2
+        q = s - base
+        print(f"{k:30s} {100 * s.mean():+7.2f} +- {100 * s.std() / n ** .5:4.2f}  {100 * q.mean():+7.2f} +- {100 * q.std() / n ** .5:4.2f}  {100 * v[1]:+8.1f} {v[0]:7.4f}")
+
+
 def main():
     name, ck, scale = sys.argv[1], sys.argv[2], float(sys.argv[3])
+    if sys.argv[4] == "summary":
+        return summary(name)
     ds = load(name)
     data = B.Data(ds)
     sd = torch.load(ck, map_location="cpu", weights_only=False)["actor"]
@@ -175,6 +209,7 @@ def main():
         sd[q] = sd[q] * scale
     ng = len(ds["game_won"])
     print(f"{ng} games, {len(ds['action'])} records, won {ds['game_won'].mean():.4f}", flush=True)
+    torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", 4)))
     order = np.random.default_rng(5).permutation(ng)
     folds = [np.sort(order[:ng // 2]), np.sort(order[ng // 2:])]
     gms = [Games(ds, data, f) for f in folds]
@@ -201,6 +236,9 @@ def main():
     def values(fold, critic, reward):
         """Baselines for both folds from critics that saw only fold `fold`: (its own games cross-fitted, the other fold's)."""
         key = (fold, critic, reward)
+        vp = os.path.join(os.path.dirname(c), f"val_{fold}_{critic}_{reward}.pt")
+        if key not in vals and os.path.exists(vp):
+            vals[key] = torch.load(vp, weights_only=False)
         if key not in vals:
             t = time.time()
             a, b = gms[fold], gms[1 - fold]
@@ -215,11 +253,12 @@ def main():
             ev = [T.explained_variance(vb[m], rb[m]) for m in [ds["ante"][b.rows] <= 2, (ds["ante"][b.rows] > 2) & (ds["ante"][b.rows] <= 5), ds["ante"][b.rows] > 5]]
             print(f"   critic {critic}/{reward} fold {fold}: held-out EV {T.explained_variance(vb, rb):.3f} (antes 1-2, 3-5, 6-8: {ev[0]:.3f} {ev[1]:.3f} {ev[2]:.3f})  {time.time() - t:.0f}s", flush=True)
             vals[key] = (va, vb)
+            T.atomic_torch(vals[key], vp)
         return vals[key]
 
     for spec in sys.argv[4:]:
         label, _, kv = spec.partition(":")
-        o = dict(lam=0.95, lr=3e-4, ep=4, bs=4096, n=0, reward="mix", critic="small", clip=0.2, ent=0.0, seed=0)
+        o = dict(lam=0.95, lr=3e-4, ep=4, bs=4096, n=0, reward="mix", critic="small", clip=0.2, ent=0.0, seed=0, train="all", wd=0.0)
         for q in filter(None, kv.split(",")):
             k, v = q.split("=")
             o[k] = type(o[k])(v)
@@ -236,16 +275,20 @@ def main():
                 use = np.isin(a.rows, tr.rows, assume_unique=True)
                 lp = lp[use]
             m = copy.deepcopy(actor0).train()
-            opt = torch.optim.Adam(m.parameters(), lr=o["lr"])
+            ps = [q for k, q in m.named_parameters() if o["train"] == "all" or (o["train"] == "heads" and "emb" not in k) or (o["train"] == "item" and not k.startswith("flat."))]
+            for q in m.parameters():
+                q.requires_grad_(any(q is z for z in ps))
+            opt = Pull(ps, o["lr"], o["wd"])
             args = types.SimpleNamespace(ppo_epochs=o["ep"], bs=o["bs"], clip=o["clip"], ent=o["ent"], max_grad=1.0, target_kl=1.0, anchor=0.0)
             T.ppo_update(m, None, opt, tr, lp, adv[use], args, 0.0, np.random.default_rng(o["seed"]))
             m.eval()
-            for gm, lpo, v, dst in ((b, lp0[1 - fold], values(fold, "small", "win")[1], outs), (tr, lp, values(fold, "small", "win")[0][use], ins)):
+            for gm, lpo, v, dst in ((b, lp0[1 - fold], values(fold, "full", "win")[1], outs), (tr, lp, values(fold, "full", "win")[0][use], ins)):
                 s, kl = gain(ds, gm, lpo, gm.forward(m, gm.rows)[0], returns(ds, gm.rows, "win")[1] - v)
                 dst.append(s)
                 if dst is outs:
                     kls.append(kl)
         s, si = np.concatenate(outs), np.concatenate(ins)
+        np.save(os.path.join(os.path.dirname(c), f"res_{label.replace(' ', '-')}.npy"), np.r_[np.mean(kls), si.mean(), s])
         print(f"{label:28s} held-out {100 * s.mean():+.2f} +- {100 * s.std() / np.sqrt(len(s)):.2f} points of wins  (folds {100 * outs[0].mean():+.2f} {100 * outs[1].mean():+.2f})"
               f"  in-sample {100 * si.mean():+.2f}  KL {np.mean(kls):.4f}  {time.time() - t:.0f}s", flush=True)
 

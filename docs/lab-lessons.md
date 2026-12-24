@@ -1319,4 +1319,10 @@ What to trust:
   either. Larger batches alone do not move the plateau. Next, before any more hours of it: `scripts/rl/off_test.py`, which
   updates the policy on half of 16,000 fixed games and scores the update on the other half, to see whether an update helps
   at all and which learner settings help most.
+- **PPO's updates mostly memorise their own games** (`off_test.py`, 16,000 games of the `rl-big` iteration-6 policy at
+  temperature 0.5, won 49.6%; gain = first-order change of the win rate, learned on 8,000 games and scored on the other
+  8,000, both ways). The run's settings (4 epochs, small critic): **+96 points on its own games, +1.7 +- 1.5 on unseen ones**;
+  lambda 1: +160 and +1.8 +- 1.5. A critic on the whole observation (sparse embedding 64, dropout 0.3, cross-fitted) explains
+  0.14 of the win's held-out variance against the small critic's 0.06 (progress + win: 0.195 against 0.125), and with it the
+  same update gives +1.7 +- 0.7. `scripts/rl/off_par.sh` compares settings four at a time.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
