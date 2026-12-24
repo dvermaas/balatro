@@ -1354,4 +1354,9 @@ What to trust:
   (The last run hit its time limit after 438 games.) Level with v77 or a little ahead, not yet a proven win.
   Iterations 5-10 at the same settings: sampled 58.5, 56.9, 58.3, 57.3, 57.0, 60.9%, held-out argmax 153, 184, 190 of 300 at
   iterations 0, 5, 10, mean ante 7.15 -> 6.95 -> 7.12, KL 0.04-0.11 an update: steps too large. lr 4e-4 from iteration 11.
+  With it (KL 0.007-0.010) the climb is steady: 61.7, 61.4, 62.3, 63.4, 62.3, 63.7% at iterations 11-16. **Iteration 17 on both
+  full sets, `fast-play` (no round search, 0.45 CPU s a game): 64.8% on b2k (1,297 wins; v77 1,254) and 64.0% on c2k (1,279;
+  v77 1,257): 2,576 against 2,511 of 4,000, +1.6 points, z ~ 1.5 unpaired** (v77's rows past c2k 899 went with an old
+  container). c2k 0-899: 565 vs 561 (164/160), -0.35 +- 0.07 ante: it wins as often while dying much earlier when it loses
+  (108 of 721 losses at antes 1-3). The round search should add to it (iteration 5: +11 wins of 450).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

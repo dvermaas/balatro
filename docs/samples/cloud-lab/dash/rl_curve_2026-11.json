@@ -1,0 +1,236 @@
+[
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 0,
+  "heldout_games": 300,
+  "heldout_wins": 71,
+  "heldout_win_rate": 0.2367,
+  "heldout_mean_ante": 6.307
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 4000,
+  "heldout_games": 300,
+  "heldout_wins": 72,
+  "heldout_win_rate": 0.24,
+  "heldout_mean_ante": 6.61
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 8000,
+  "heldout_games": 300,
+  "heldout_wins": 87,
+  "heldout_win_rate": 0.29,
+  "heldout_mean_ante": 6.743
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 12000,
+  "heldout_games": 300,
+  "heldout_wins": 106,
+  "heldout_win_rate": 0.3533,
+  "heldout_mean_ante": 6.917
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 16000,
+  "heldout_games": 300,
+  "heldout_wins": 103,
+  "heldout_win_rate": 0.3433,
+  "heldout_mean_ante": 6.993
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 20000,
+  "heldout_games": 300,
+  "heldout_wins": 111,
+  "heldout_win_rate": 0.37,
+  "heldout_mean_ante": 7.043
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 24000,
+  "heldout_games": 300,
+  "heldout_wins": 110,
+  "heldout_win_rate": 0.3667,
+  "heldout_mean_ante": 7.133
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 28000,
+  "heldout_games": 300,
+  "heldout_wins": 116,
+  "heldout_win_rate": 0.3867,
+  "heldout_mean_ante": 7.1
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 32000,
+  "heldout_games": 300,
+  "heldout_wins": 131,
+  "heldout_win_rate": 0.4367,
+  "heldout_mean_ante": 7.24
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 36000,
+  "heldout_games": 300,
+  "heldout_wins": 126,
+  "heldout_win_rate": 0.42,
+  "heldout_mean_ante": 7.073
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 40000,
+  "heldout_games": 300,
+  "heldout_wins": 144,
+  "heldout_win_rate": 0.48,
+  "heldout_mean_ante": 7.283
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 44000,
+  "heldout_games": 300,
+  "heldout_wins": 131,
+  "heldout_win_rate": 0.4367,
+  "heldout_mean_ante": 7.093
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 48000,
+  "heldout_games": 300,
+  "heldout_wins": 149,
+  "heldout_win_rate": 0.4967,
+  "heldout_mean_ante": 7.253
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 52000,
+  "heldout_games": 300,
+  "heldout_wins": 129,
+  "heldout_win_rate": 0.43,
+  "heldout_mean_ante": 7.007
+ },
+ {
+  "network": "First network",
+  "run": "rl-ppo-a",
+  "games_trained": 56000,
+  "heldout_games": 300,
+  "heldout_wins": 132,
+  "heldout_win_rate": 0.44,
+  "heldout_mean_ante": 7.173
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 0,
+  "heldout_games": 300,
+  "heldout_wins": 115,
+  "heldout_win_rate": 0.3833,
+  "heldout_mean_ante": 7.103
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 4000,
+  "heldout_games": 300,
+  "heldout_wins": 126,
+  "heldout_win_rate": 0.42,
+  "heldout_mean_ante": 7.233
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 8000,
+  "heldout_games": 300,
+  "heldout_wins": 137,
+  "heldout_win_rate": 0.4567,
+  "heldout_mean_ante": 7.303
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 12000,
+  "heldout_games": 300,
+  "heldout_wins": 144,
+  "heldout_win_rate": 0.48,
+  "heldout_mean_ante": 7.247
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 16000,
+  "heldout_games": 300,
+  "heldout_wins": 155,
+  "heldout_win_rate": 0.5167,
+  "heldout_mean_ante": 7.34
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 20000,
+  "heldout_games": 300,
+  "heldout_wins": 159,
+  "heldout_win_rate": 0.53,
+  "heldout_mean_ante": 7.35
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 24000,
+  "heldout_games": 300,
+  "heldout_wins": 161,
+  "heldout_win_rate": 0.5367,
+  "heldout_mean_ante": 7.4
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 28000,
+  "heldout_games": 300,
+  "heldout_wins": 162,
+  "heldout_win_rate": 0.54,
+  "heldout_mean_ante": 7.393
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 32000,
+  "heldout_games": 300,
+  "heldout_wins": 158,
+  "heldout_win_rate": 0.5267,
+  "heldout_mean_ante": 7.327
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 36000,
+  "heldout_games": 300,
+  "heldout_wins": 153,
+  "heldout_win_rate": 0.51,
+  "heldout_mean_ante": 7.267
+ },
+ {
+  "network": "New network (scores jokers)",
+  "run": "rl-ppo-item",
+  "games_trained": 40000,
+  "heldout_games": 300,
+  "heldout_wins": 156,
+  "heldout_win_rate": 0.52,
+  "heldout_mean_ante": 7.313
+ }
+]

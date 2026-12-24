@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """dash_data.py OUT_DIR: the three data files of the progress dashboard's "Reinforcement learning" section.
 
-    rl_tests.json  each step's result on c2k 0-449 (runs/_policy_lab/rl-*), in the order tried, plus v77
-    rl_curve.json  held-out argmax wins at the checkpoints of the self-play runs (runs/_rl/ppo/*/curve.jsonl)
-    rl_early.json  per iteration of the run in progress: wins among its sampled training games
+    rl_tests.json  each step's result on c2k 0-449, in the order tried, plus v77
+    rl_curve.json  held-out argmax wins at the checkpoints of the self-play runs
+    rl_early.json  per iteration, wins among the sampled training games: the old judge's run and the new one's
 
-Upload each as an asset of the dashboard and point the dataset of the same name at it. Add a step to STEPS, a run to
-CURVES or EARLY when there is one.
+The rows up to November 2026 come from docs/samples/cloud-lab/dash (their runs are gone); the rest from
+runs/_policy_lab and runs/_rl/ppo. Upload each as an asset of the dashboard and point the dataset of the same name at it.
 """
 import json
 import math
@@ -16,63 +16,53 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LAB = os.path.join(ROOT, "runs/_policy_lab")
 PPO = os.path.join(ROOT, "runs/_rl/ppo")
+OLD = os.path.join(ROOT, "docs/samples/cloud-lab/dash")
 
-# key, label, who, lab run, note
+# key, label, who, lab run, note, the key it goes in front of
 STEPS = [
-    ("copy", "Copy of v77's decisions", "Policy alone", "rl-clone4w5-nors", "Network trained only to imitate v77; the starting point for learning from play."),
-    ("ppo_flat", "First network, learning from play", "Policy alone", "rl-ppoa61-nors", "46,400 games of self-play (best checkpoint)."),
-    ("dagger", "Taught v77's late-game choices", "Policy alone", "rl-dg-v1a", "Agreement with v77 rose, wins fell."),
-    ("item_copy", "New network that scores jokers, copy only", "Policy alone", "rl-it-mix", "Picks v77's joker far more often, wins no more."),
-    ("ppo_item", "New network, learning from play", "Policy alone", "rl-ppoitem40-nors", "29,600 games of self-play (best checkpoint)."),
-    ("hybrid", "Policy for antes 1–4, v77 after", "Policy early, v77 late", "rl-ho40-p14", "The policy's early game is level with v77's."),
-    ("early", "Antes 1–4 trained further, v77 after", "Policy early, v77 late", "rl-ho-e2it9-p14", "10,000 more games on the early game only. Over 900 seeds it wins exactly as many as before the training (530 against 530)."),
-    ("v77_nors", "v77 without round search", "v77", "rl-v77-nors", "Same settings as the policies above."),
-    ("hybrid_rs", "Policy for antes 1–4 inside the full bot", "Policy early, v77 late", "rl-ho40-p14-rs", "With round search, so compare with v77 (full). Over 900 seeds: 544 against v77's 561, within the noise, at 35% less time per game."),
-    ("v77", "v77 (full)", "v77", "c2k-v77", "With round search."),
+    ("judge", "Learning with a better judge", "Policy alone", "c2k-judge17", "54,400 games of self-play with a judge that generalises.", "hybrid"),
 ]
-CURVES = [("rl-ppo-a", "First network"), ("rl-ppo-item", "New network (scores jokers)")]
-EARLY = [("rl-ppo-early", "Small steps"), ("rl-ppo-early2", "3× larger steps")]
+CURVE = ("rl-judge", "With the better judge")
+RUNS = [("rl-cool", 6, "Old judge"), ("rl-judge", 0, "New judge")]
 
 
-def lab_rows(name, limit=450):
-    with open(os.path.join(LAB, name, "results.jsonl")) as f:
-        return [json.loads(l) for l in f if l.strip()][:limit]
+def rows_of(path):
+    with open(path) as f:
+        return [json.loads(l) for l in f if l.strip()]
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    tests = []
-    for i, (key, step, who, run, note) in enumerate(STEPS):
-        r = lab_rows(run)
-        n, w = len(r), sum(1 for x in r if x.get("won"))
-        lost = [x["ante"] for x in r if not x.get("won")]
-        tests.append(dict(order=i + 1, key=key, step=step, who=who, games=n, wins=w, win_rate=round(w / n, 4),
-                          mean_ante=round(sum(x["ante"] for x in r) / n, 3), died_ante_1_4=sum(a <= 4 for a in lost),
-                          died_ante_5_7=sum(5 <= a <= 7 for a in lost), died_ante_8=sum(a >= 8 for a in lost), note=note, run=run))
-    curve = []
-    for run, label in CURVES:
-        games = 0
-        for l in open(os.path.join(PPO, run, "curve.jsonl")):
-            r = json.loads(l)
-            if r["phase"] == "ppo":
-                games += r["sampled_games"]
-            if "eval_win" in r:
-                curve.append(dict(network=label, run=run, games_trained=games, heldout_games=r["eval_games"],
-                                  heldout_wins=round(r["eval_win"] * r["eval_games"]), heldout_win_rate=round(r["eval_win"], 4),
-                                  heldout_mean_ante=round(r["eval_ante"], 3)))
-    early, it = [], 0
-    for run, label in EARLY:
-        p = os.path.join(PPO, run, "curve.jsonl")
-        for l in open(p) if os.path.exists(p) else []:
-            r = json.loads(l)
-            it += 1
+    tests = json.load(open(os.path.join(OLD, "rl_tests_2026-11.json")))
+    for key, step, who, run, note, before in STEPS:
+        r = rows_of(os.path.join(LAB, run, "results.jsonl"))
+        first = set(open(os.path.join(ROOT, "docs/samples/cloud-lab/seeds-c2k.txt")).read().split()[:450])
+        r = [x for x in r if x["seed"] in first and "won" in x]
+        n, w = len(r), sum(x["won"] for x in r)
+        lost = [x["ante"] for x in r if not x["won"]]
+        tests.insert(next(i for i, t in enumerate(tests) if t["key"] == before), dict(
+            order=0, key=key, step=step, who=who, games=n, wins=w, win_rate=round(w / n, 4), mean_ante=round(sum(x["ante"] for x in r) / n, 3),
+            died_ante_1_4=sum(a <= 4 for a in lost), died_ante_5_7=sum(5 <= a <= 7 for a in lost), died_ante_8=sum(a >= 8 for a in lost), note=note, run=run))
+    for i, t in enumerate(tests):
+        t["order"] = i + 1
+    curve = json.load(open(os.path.join(OLD, "rl_curve_2026-11.json")))
+    games = 0
+    for r in rows_of(os.path.join(PPO, CURVE[0], "curve.jsonl")):
+        if "eval_win" in r:  # measured before this iteration's games
+            e = [x for x in rows_of(os.path.join(PPO, CURVE[0], "lab", f"eval{r['iter']}", "results.jsonl")) if "won" in x]
+            curve.append(dict(network=CURVE[1], run=CURVE[0], games_trained=games, heldout_games=len(e), heldout_wins=sum(x["won"] for x in e),
+                              heldout_win_rate=round(r["eval_win"], 4), heldout_mean_ante=round(sum(x["ante"] for x in e) / len(e), 3)))
+        games += r["sampled_games"]
+    early = []
+    for run, skip, label in RUNS:
+        for it, r in enumerate(rows_of(os.path.join(PPO, run, "curve.jsonl"))[skip:]):
             w, n = r["sampled_win"], r["sampled_games"]
-            early.append(dict(iteration=it, run=run, step_size=label, phase=r["phase"], games=n, sampled_wins=round(w * n),
+            early.append(dict(iteration=it + 1, run=run, step_size=label, phase="warmup" if it == 0 else "ppo", games=n, sampled_wins=round(w * n),
                               sampled_win_rate=round(w, 4), se=round(math.sqrt(w * (1 - w) / n), 4), mean_ante=round(r["sampled_ante"], 3)))
     for name, rows in (("rl_tests", tests), ("rl_curve", curve), ("rl_early", early)):
         with open(os.path.join(out, name + ".json"), "w") as f:
             json.dump(rows, f, indent=1)
-        print(name, len(rows))
+        print(name, len(rows), rows[-1])
 
 
 if __name__ == "__main__":
