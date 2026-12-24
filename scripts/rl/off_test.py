@@ -9,7 +9,7 @@ return is the win alone), with its standard error over games. In-sample is the s
 Critics are cross-fitted inside the training fold (never trained on a game they score, held-out games included).
 
 keys: lam (0.95), lr (3e-4), ep (4), bs (4096), n (training games, 0 = the fold), reward (mix = progress + win, win),
-critic (small, full, none), clip (0.2), ent (0), seed, train (all; heads = everything but the observation embedding;
+critic (small, full, deep = critic.py on 4 parts, none), clip (0.2), ent (0), seed, train (all; heads = everything but the observation embedding;
 item = the joker scorer only), wd (AdamW weight decay toward the old weights, 0).
 
 Per-game gains are kept in DIR/cache/res_NAME.npy; "summary" instead of the settings prints them all, each paired with the
@@ -25,6 +25,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import critic as C  # noqa: E402
 import nets as N  # noqa: E402
 import read_rlb as R  # noqa: E402
 import train_bc as B  # noqa: E402
@@ -242,6 +243,22 @@ def main():
         if key not in vals:
             t = time.time()
             a, b = gms[fold], gms[1 - fold]
+            if critic == "deep":  # 4 critics, each on 3/4 of the fold
+                y = np.stack([returns(ds, a.rows, "win")[1], returns(ds, a.rows, "mix")[1] - returns(ds, a.rows, "win")[1]], 1)
+                part = np.zeros(ng, int)
+                part[a.games] = np.arange(len(a.games)) % 4
+                part = part[ds["game"][a.rows]]
+                va, vb = np.zeros((len(a.rows), 2), np.float32), 0
+                for q in range(4):
+                    m = C.fit([(ds, a.rows[part != q], y[part != q])], ds["obs_dim"], seed=q)
+                    va[part == q] = C.predict(m, ds, a.rows[part == q])
+                    vb = vb + C.predict(m, ds, b.rows) / 4
+                for rw, f in (("win", lambda v: v[:, 0]), ("mix", lambda v: v.sum(1))):
+                    vals[(fold, critic, rw)] = (f(va), f(vb))
+                    T.atomic_torch(vals[(fold, critic, rw)], vp.replace(f"_{reward}.pt", f"_{rw}.pt"))
+                    print(f"   critic deep/{rw} fold {fold}: held-out EV {T.explained_variance(f(vb), returns(ds, b.rows, rw)[1]):.3f}, "
+                          f"cross-fitted {T.explained_variance(f(va), returns(ds, a.rows, rw)[1]):.3f}  {time.time() - t:.0f}s", flush=True)
+                return vals[key]
             r, ret = returns(ds, a.rows, reward)
             half = np.isin(ds["game"][a.rows], a.games[::2])
             p1 = fit_value(ds, critic, a.rows[half], ret[half], Xs)
@@ -282,7 +299,7 @@ def main():
             args = types.SimpleNamespace(ppo_epochs=o["ep"], bs=o["bs"], clip=o["clip"], ent=o["ent"], max_grad=1.0, target_kl=1.0, anchor=0.0)
             T.ppo_update(m, None, opt, tr, lp, adv[use], args, 0.0, np.random.default_rng(o["seed"]))
             m.eval()
-            for gm, lpo, v, dst in ((b, lp0[1 - fold], values(fold, "full", "win")[1], outs), (tr, lp, values(fold, "full", "win")[0][use], ins)):
+            for gm, lpo, v, dst in ((b, lp0[1 - fold], values(fold, "deep", "win")[1], outs), (tr, lp, values(fold, "deep", "win")[0][use], ins)):
                 s, kl = gain(ds, gm, lpo, gm.forward(m, gm.rows)[0], returns(ds, gm.rows, "win")[1] - v)
                 dst.append(s)
                 if dst is outs:

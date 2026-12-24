@@ -1325,4 +1325,16 @@ What to trust:
   lambda 1: +160 and +1.8 +- 1.5. A critic on the whole observation (sparse embedding 64, dropout 0.3, cross-fitted) explains
   0.14 of the win's held-out variance against the small critic's 0.06 (progress + win: 0.195 against 0.125), and with it the
   same update gives +1.7 +- 0.7. `scripts/rl/off_par.sh` compares settings four at a time.
+  One pass over the games, full critic unless said (gain in points of wins on unseen games / on its own games):
+
+  | setting | unseen | own | setting | unseen | own |
+  |---|---|---|---|---|---|
+  | small critic, lambda 0.95 | -0.8 +- 0.6 | +26 | lambda 0.5 | **+2.4 +- 0.6** | +9 |
+  | lambda 0.95 | +1.2 +- 0.6 | +32 | lambda 0.8 | +1.8 +- 0.6 | +15 |
+  | lambda 1 | +0.4 +- 0.5 | +57 | joker scorer only, lr 1e-3 | +2.5 +- 0.7 | +6 |
+  | lambda 0.95, 4 passes | +2.2 +- 0.6 | +77 | all but the embedding | +1.9 +- 0.5 | +19 |
+
+  So every PPO run here learned with a critic too weak to carry it. The critic grows with games (`off_critic.py`, held-out
+  explained variance of the win): 0.06 the small one, 0.148 on 4,000 games, 0.162 on 8,000, 0.179 on 12,800 (embedding 128,
+  dropout 0.6: `critic.py`). `train_big.py` is the trainer built on it.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
