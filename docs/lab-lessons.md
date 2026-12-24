@@ -1380,4 +1380,11 @@ What to trust:
   heads, lambda 0-0.2, lr 4e-4 +0.85 +- 0.55 points; lambda 0.5 +0.3, 0.8 +0.6; everything trained, lr 3e-4, 0.0; heads lr 1e-3
   +1.7 +- 1.1; everything lr 1e-3 +4.0 +- 2.2 (KL 0.20: too far for the estimate). Critic's held-out EV of the win 0.115. An update
   gave +3 to +4 at the start: with these inputs little is left. Hence the scoring gains (`gain.rs`, `RL_GAIN=1`, next entry).
+- **v77 opening for the learned bot: worse** (c2k 0-449, `JEVLAB_RLANTES=2-20` / `3-20`): v77 deciding in ante 1 gives 281 wins against
+  302 (50/71, z = -1.9), in antes 1-2 247 (42/97, z = -4.7). The learned bot's risky start is what its late strength is built on;
+  its early deaths are not won back by a safer opening from the old policy.
+- **The scoring gains generalise** (d3: 16,000 sampled games of it23 with `RL_GAIN=1`, update on half, gain on the other half, lambda 0.2,
+  one pass). Training only the gain section (1,799 numbers: how much a bigger best hand is worth, by family and situation), lr 1e-2:
+  +1.31 +- 0.35 points of wins, and as much in-sample (+1.65), so nothing is overfitted. The old network's heads on the same games:
+  -0.12 +- 0.60 held out for +3.5 in-sample. With the new embedding rows too the in-sample gain grows to +5 and more, the held-out gain does not.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

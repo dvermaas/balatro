@@ -25,7 +25,7 @@ import off_test as O  # noqa: E402
 import read_rlb as R  # noqa: E402
 import train_rl as T  # noqa: E402
 
-SET = dict(games=3200, lam=0.5, lr=3e-4, epochs=1, bs=4096, clip=0.2, ent=0.0, train="all", buffer=16000, critic_ep=2, eval_every=5, eval_n=300)
+SET = dict(games=3200, lam=0.5, lr=3e-4, epochs=1, bs=4096, clip=0.2, ent=0.0, train="all", lrn=1.0, buffer=16000, critic_ep=2, eval_every=5, eval_n=300)
 
 
 def targets(ds, rows):
@@ -81,7 +81,8 @@ def main():
         ck = dict(cfg={**SET, "bin": os.path.abspath(a.bin), "seed_data": a.seed_data, "init": f"{a.init} x{a.scale}"}, iter=0, curve=[], actor=src, critic=None, opt_a=None)
         if init_hash:
             ck["schema_hash"] = init_hash
-    cfg = ck["cfg"]
+    cfg = {**SET, **ck["cfg"]}
+    ck["cfg"] = cfg
     for k in SET:  # a setting given on the command line replaces the run's from here on
         if getattr(a, k) is not None:
             cfg[k] = getattr(a, k)
@@ -90,11 +91,12 @@ def main():
     ps = N.trainable(actor, c.train)
     if hasattr(actor, "GU"):
         os.environ["RL_GAIN"] = "1"  # the games' observations carry the scoring gains
-    opt = torch.optim.Adam(ps, lr=c.lr)
+    opt = torch.optim.Adam(N.param_groups(ps, c.lr, c.lrn), lr=c.lr)
     if ck["opt_a"] and ck.get("trained") == c.train:
+        lrs = [g["lr"] for g in opt.param_groups]
         opt.load_state_dict(ck["opt_a"])
-        for g in opt.param_groups:
-            g["lr"] = c.lr
+        for g, lr in zip(opt.param_groups, lrs):
+            g["lr"] = lr
     schema_hash = ck.get("schema_hash")
     lab = types.SimpleNamespace(bin=c.bin, exp="fast-play", order="dagger", jobs=4, antes=None, advise=None)
     upd = types.SimpleNamespace(ppo_epochs=c.epochs, bs=c.bs, clip=c.clip, ent=c.ent, max_grad=1.0, target_kl=1.0, anchor=0.0)

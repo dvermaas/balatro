@@ -164,18 +164,19 @@ def is_item_state(sd):
 def trainable(m, which):
     """The parameters a run trains. all; heads: everything but the observation embedding; new: heads and the embedding rows
     of the scoring-gain inputs (a gain network's `power` and `action_gain` entries); item: the joker scorer (and gains);
-    old: heads without the gain section; gain: only the gain section; gainnew: the gain section and the new rows."""
+    old: heads without the gain section; gain: only the gain section; gainnew: the gain section and the new rows; gainp, headsp: the gain section (and heads)
+    with the 6 `power` rows only, which learn at the plain lr."""
     out = []
-    parts = dict(heads="hg", new="hgn", old="h", gain="g", gainnew="gn", item="ig", all="ehg")[which]
+    parts = dict(heads="hg", new="hgn", old="h", gain="g", gainnew="gn", gainp="gp", headsp="hgp", item="ig", all="ehg")[which]
     for k, p in m.named_parameters():
         kind = "e" if "emb" in k else "g" if k.startswith("GU.") else "h"
         on = kind in parts or ("i" in parts and kind != "e" and not k.startswith("flat."))
         p.is_new = kind == "g"
-        if "n" in parts and k == "flat.emb.weight":
-            p.is_new = True
+        if ("n" in parts or "p" in parts) and k == "flat.emb.weight":
+            p.is_new = "n" in parts
             first = int(m.gain_layout[0]) - 6  # the 6 `power` entries sit right before action_gain
             keep = torch.zeros(p.shape[0], 1)
-            keep[first:] = 1
+            keep[first:first + 6 if "p" in parts else None] = 1
             p.register_hook(lambda g, keep=keep: g * keep)
             on = True
         p.requires_grad_(on)
