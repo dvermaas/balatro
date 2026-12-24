@@ -30,6 +30,7 @@ Win rate over both fixed 2,000-seed sets (b2k + c2k, `samples/cloud-lab/seeds-*.
 | v75 | joker order at every round's start; Luchador sold at the ante-8 boss | 62.5% | 7.47 |
 | v76 | hands classified with Four Fingers, Shortcut and Smeared Joker | 62.7% | 7.48 |
 | v77 | rules correctness: Stone cards, The Arm, The Soul, Wraith (no harm, for the real game) | 62.8% | 7.48 |
+| v77+RL | a network trained by self-play makes every decision outside rounds (`models/rl/judge/it23.brlw`); v77 plays the rounds | **69.9%** | 7.33 |
 
 (v59 changed the simulator, so numbers before and after it are not strictly comparable.)
 

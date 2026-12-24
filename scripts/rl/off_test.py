@@ -9,7 +9,7 @@ return is the win alone), with its standard error over games. In-sample is the s
 Critics are cross-fitted inside the training fold (never trained on a game they score, held-out games included).
 
 keys: lam (0.95), lr (3e-4), ep (4), bs (4096), n (training games, 0 = the fold), reward (mix = progress + win, win),
-critic (small, full, deep = critic.py on 4 parts, none), clip (0.2), ent (0), seed, train (all, heads, new, item: nets.trainable), wd (AdamW weight decay toward the old weights, 0).
+critic (small, full, deep = critic.py on 4 parts, none), clip (0.2), ent (0), seed, train (all, heads, new, old, gain, gainnew, item: nets.trainable), lrn (the new parts learn at lr x lrn, 1), wd (AdamW weight decay toward the old weights, 0).
 
 Per-game gains are kept in DIR/cache/res_NAME.npy; "summary" instead of the settings prints them all, each paired with the
 first. Critics' values are cached, so settings can run as parallel processes (OMP_NUM_THREADS=1) once they exist.
@@ -173,8 +173,8 @@ def gain(ds, gm, lp0, lp1, base_adv):
 class Pull(torch.optim.Adam):
     """Adam plus a pull toward the starting weights (decoupled, like AdamW's decay toward zero)."""
 
-    def __init__(self, ps, lr, wd):
-        super().__init__(ps, lr=lr)
+    def __init__(self, ps, lr, wd, lrn=1.0):
+        super().__init__(N.param_groups(ps, lr, lrn), lr=lr)
         self.k, self.start = lr * wd, [q.detach().clone() for q in ps]
         self.ps = ps
 
@@ -274,7 +274,7 @@ def main():
 
     for spec in sys.argv[4:]:
         label, _, kv = spec.partition(":")
-        o = dict(lam=0.95, lr=3e-4, ep=4, bs=4096, n=0, reward="mix", critic="small", clip=0.2, ent=0.0, seed=0, train="all", wd=0.0)
+        o = dict(lam=0.95, lr=3e-4, ep=4, bs=4096, n=0, reward="mix", critic="small", clip=0.2, ent=0.0, seed=0, train="all", wd=0.0, lrn=1.0)
         for q in filter(None, kv.split(",")):
             k, v = q.split("=")
             o[k] = type(o[k])(v)
@@ -292,7 +292,7 @@ def main():
                 lp = lp[use]
             m = copy.deepcopy(actor0).train()
             ps = N.trainable(m, o["train"])
-            opt = Pull(ps, o["lr"], o["wd"])
+            opt = Pull(ps, o["lr"], o["wd"], o["lrn"])
             args = types.SimpleNamespace(ppo_epochs=o["ep"], bs=o["bs"], clip=o["clip"], ent=o["ent"], max_grad=1.0, target_kl=1.0, anchor=0.0)
             T.ppo_update(m, None, opt, tr, lp, adv[use], args, 0.0, np.random.default_rng(o["seed"]))
             m.eval()

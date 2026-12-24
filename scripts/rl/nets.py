@@ -163,11 +163,16 @@ def is_item_state(sd):
 
 def trainable(m, which):
     """The parameters a run trains. all; heads: everything but the observation embedding; new: heads and the embedding rows
-    of the scoring-gain inputs (a gain network's `power` and `action_gain` entries); item: the joker scorer (and gains)."""
+    of the scoring-gain inputs (a gain network's `power` and `action_gain` entries); item: the joker scorer (and gains);
+    old: heads without the gain section; gain: only the gain section; gainnew: the gain section and the new rows."""
     out = []
+    parts = dict(heads="hg", new="hgn", old="h", gain="g", gainnew="gn", item="ig", all="ehg")[which]
     for k, p in m.named_parameters():
-        on = which == "all" or (which in ("heads", "new") and "emb" not in k) or (which == "item" and not k.startswith("flat."))
-        if which == "new" and k == "flat.emb.weight":
+        kind = "e" if "emb" in k else "g" if k.startswith("GU.") else "h"
+        on = kind in parts or ("i" in parts and kind != "e" and not k.startswith("flat."))
+        p.is_new = kind == "g"
+        if "n" in parts and k == "flat.emb.weight":
+            p.is_new = True
             first = int(m.gain_layout[0]) - 6  # the 6 `power` entries sit right before action_gain
             keep = torch.zeros(p.shape[0], 1)
             keep[first:] = 1
@@ -177,6 +182,11 @@ def trainable(m, which):
         if on:
             out.append(p)
     return out
+
+
+def param_groups(ps, lr, lrn):
+    """Optimizer groups: the parameters that start at zero (the gain section, the new rows) learn at lr x lrn."""
+    return [g for g in (dict(params=[p for p in ps if not p.is_new], lr=lr), dict(params=[p for p in ps if p.is_new], lr=lr * lrn)) if g["params"]]
 
 
 def net_from_state(sd):
