@@ -23,12 +23,15 @@ OLD = os.path.join(ROOT, "docs/samples/cloud-lab/dash")
 STEPS = [
     ("judge", "Learning with a better judge", "Policy alone", "c2k-judge17", "54,400 games of self-play with a judge that generalises.", "hybrid"),
     ("judge_rs", "Better judge, inside the full bot", "Policy alone", "c2k-judge23-rs", "73,600 games of self-play; with round search, so compare with v77 (full). Over all 4,000 test games: 2,795 wins against 2,511.", "v77"),
+    ("gain", "Sees how much each joker helps", "Policy alone", "c2k-gain8-fast", "The network also gets, for every joker and planet card on offer, how much it would raise the best hand. 41,600 more games; still training.", "hybrid"),
+    ("gain_rs", "Sees how much each joker helps, inside the full bot", "Policy alone", "c2k-gain8-rs", "The same network with round search, so compare with v77 (full). Still training; the 4,000-game test comes when it levels off.", "v77"),
 ]
-CURVE = ("rl-judge", "With the better judge")
+CURVES = [("rl-judge", "With the better judge", 0), ("rl-gain", "Seeing what jokers add", 73600 + 16000)]  # run, label, games it starts from
 LEARNED = [  # version, what it is, {seed set: lab run}
     ("v77+RL", "The learned network makes the shop decisions, v77 plays the rounds", {"fresh 2000": "b2k-judge23-rs", "fresh 2000 (2nd)": "c2k-judge23-rs"}),
 ]
-RUNS = [("rl-cool", 6, "Old judge"), ("rl-judge", 0, "New judge")]
+RUNS = [("rl-cool", 6, "Old judge", 0), ("rl-judge", 0, "New judge", 0), ("rl-gain", 0, "New judge, sees what jokers add", 24)]  # run, rows to skip, label, iterations before it
+D3 = dict(iteration=24, run="d3", step_size="New judge, sees what jokers add", phase="warmup", games=16000, sampled_wins=10295, sampled_win_rate=0.6434, se=0.0038, mean_ante=7.145)  # off_gen.py d3
 
 
 def rows_of(path):
@@ -51,19 +54,20 @@ def main(out):
     for i, t in enumerate(tests):
         t["order"] = i + 1
     curve = json.load(open(os.path.join(OLD, "rl_curve_2026-11.json")))
-    games = 0
-    for r in rows_of(os.path.join(PPO, CURVE[0], "curve.jsonl")):
-        if "eval_win" in r:  # measured before this iteration's games
-            e = [x for x in rows_of(os.path.join(PPO, CURVE[0], "lab", f"eval{r['iter']}", "results.jsonl")) if "won" in x]
-            curve.append(dict(network=CURVE[1], run=CURVE[0], games_trained=games, heldout_games=len(e), heldout_wins=sum(x["won"] for x in e),
-                              heldout_win_rate=round(r["eval_win"], 4), heldout_mean_ante=round(sum(x["ante"] for x in e) / len(e), 3)))
-        games += r["sampled_games"]
-    early = []
-    for run, skip, label in RUNS:
+    for run, label, games in CURVES:
+        for r in rows_of(os.path.join(PPO, run, "curve.jsonl")):
+            if "eval_win" in r:  # measured before this iteration's games
+                e = [x for x in rows_of(os.path.join(PPO, run, "lab", f"eval{r['iter']}", "results.jsonl")) if "won" in x]
+                curve.append(dict(network=label, run=run, games_trained=games, heldout_games=len(e), heldout_wins=sum(x["won"] for x in e),
+                                  heldout_win_rate=round(r["eval_win"], 4), heldout_mean_ante=round(sum(x["ante"] for x in e) / len(e), 3)))
+            games += r["sampled_games"]
+    early = [D3]
+    for run, skip, label, before in RUNS:
         for it, r in enumerate(rows_of(os.path.join(PPO, run, "curve.jsonl"))[skip:]):
             w, n = r["sampled_win"], r["sampled_games"]
-            early.append(dict(iteration=it + 1, run=run, step_size=label, phase="warmup" if it == 0 else "ppo", games=n, sampled_wins=round(w * n),
+            early.append(dict(iteration=before + it + 1, run=run, step_size=label, phase="warmup" if it + before == 0 else "ppo", games=n, sampled_wins=round(w * n),
                               sampled_win_rate=round(w, 4), se=round(math.sqrt(w * (1 - w) / n), 4), mean_ante=round(r["sampled_ante"], 3)))
+    early.sort(key=lambda r: ([x[2] for x in RUNS].index(r["step_size"]), r["iteration"]))
     lab = json.load(open(os.path.join(OLD, "lab_versions_v77.json")))
     for version, change, sets in LEARNED:
         for seed_set, run in sets.items():

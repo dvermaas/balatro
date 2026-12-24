@@ -1394,4 +1394,8 @@ What to trust:
   section lr 3e-2 2,739, 391/264, z = +5.0; `gainp` 2,651, z = +1.9. The offline estimate was about right (+2.85, +4.35, +1.89).
   Self-play goes on from the `headsp` one (`rl-gain`, `models/rl/gain/g0.pt`). Format-3 weights need `RL_GAIN=1` in jevlab's environment
   (every game errors in seconds without it).
+  `rl-gain` (3,200 games an iteration, ~12 min, headsp lr 4e-4, gain section x25, KL 0.01-0.06): sampled wins 68.6, 69.5, 69.3, 71.1, 70.7,
+  72.2, 73.9, 72.5, 72.5, 72.6, 73.8, 75.2% at iterations 0-11. **Iteration 8 on c2k 0-449, full strength: 328 of 450 (72.9%)**, it23
+  302 (68/42, z = +2.5), v77 268 (112/52, z = +4.7); `fast-play` 319, so the round search still adds a little (47/38). Its deaths in antes
+  1-4 are 18 (it23 46, v77 22), at ante 8 36 (28, 70): seeing the gains repaired the early game.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
