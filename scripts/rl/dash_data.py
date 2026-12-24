@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""dash_data.py OUT_DIR: the three data files of the progress dashboard's "Reinforcement learning" section.
+"""dash_data.py OUT_DIR: the data files of the progress dashboard: its "Reinforcement learning" section and the versions.
 
     rl_tests.json  each step's result on c2k 0-449, in the order tried, plus v77
     rl_curve.json  held-out argmax wins at the checkpoints of the self-play runs
+    balatro_lab_versions.json  one row per version and seed set: up to v77 from the repo, then LEARNED (the network in the full bot)
     rl_early.json  per iteration, wins among the sampled training games: the old judge's run and the new one's
 
 The rows up to November 2026 come from docs/samples/cloud-lab/dash (their runs are gone); the rest from
@@ -21,8 +22,12 @@ OLD = os.path.join(ROOT, "docs/samples/cloud-lab/dash")
 # key, label, who, lab run, note, the key it goes in front of
 STEPS = [
     ("judge", "Learning with a better judge", "Policy alone", "c2k-judge17", "54,400 games of self-play with a judge that generalises.", "hybrid"),
+    ("judge_rs", "Better judge, inside the full bot", "Policy alone", "c2k-judge23-rs", "73,600 games of self-play; with round search, so compare with v77 (full). Over all 4,000 test games: 2,795 wins against 2,511.", "v77"),
 ]
 CURVE = ("rl-judge", "With the better judge")
+LEARNED = [  # version, what it is, {seed set: lab run}
+    ("v77+RL", "The learned network makes the shop decisions, v77 plays the rounds", {"fresh 2000": "b2k-judge23-rs", "fresh 2000 (2nd)": "c2k-judge23-rs"}),
+]
 RUNS = [("rl-cool", 6, "Old judge"), ("rl-judge", 0, "New judge")]
 
 
@@ -59,7 +64,16 @@ def main(out):
             w, n = r["sampled_win"], r["sampled_games"]
             early.append(dict(iteration=it + 1, run=run, step_size=label, phase="warmup" if it == 0 else "ppo", games=n, sampled_wins=round(w * n),
                               sampled_win_rate=round(w, 4), se=round(math.sqrt(w * (1 - w) / n), 4), mean_ante=round(r["sampled_ante"], 3)))
-    for name, rows in (("rl_tests", tests), ("rl_curve", curve), ("rl_early", early)):
+    lab = json.load(open(os.path.join(OLD, "lab_versions_v77.json")))
+    for version, change, sets in LEARNED:
+        for seed_set, run in sets.items():
+            r = [x for x in rows_of(os.path.join(LAB, run, "results.jsonl")) if "won" in x]
+            n, w, lost, m = len(r), sum(x["won"] for x in r), [x["ante"] for x in r if not x["won"]], sum(x["ante"] for x in r) / len(r)
+            lab.append(dict(seed_set=seed_set, version=version, version_id="rust", change=change, games=n, mean_ante=round(m, 3),
+                            se=round(math.sqrt(sum((x["ante"] - m) ** 2 for x in r) / (n - 1) / n), 3), wins=w, win_rate=round(w / n, 4),
+                            mean_round=round(sum(x["round"] for x in r) / n, 2), died_ante_1_4=sum(a <= 4 for a in lost),
+                            died_ante_5_7=sum(5 <= a <= 7 for a in lost), died_ante_8=sum(a >= 8 for a in lost)))
+    for name, rows in (("balatro_lab_versions", lab), ("rl_tests", tests), ("rl_curve", curve), ("rl_early", early)):
         with open(os.path.join(out, name + ".json"), "w") as f:
             json.dump(rows, f, indent=1)
         print(name, len(rows), rows[-1])

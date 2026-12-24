@@ -66,6 +66,7 @@ without `JEVLAB_EXP` (v77's round search).
 - `it11.brlw`: after 11 iterations (35,200 games), before the step size was cut; not tested on c2k yet.
 - `it17.brlw`: after 17 iterations (54,400 games): 2,576 of 4,000 on b2k + c2k, fast (v77 with everything on: 2,511).
 - `it23.brlw`, `ckpt-it23.pt`: after 23 iterations (73,600 games), where it levelled off; the checkpoint resumes the run.
+  **Best bot so far: with the round search 2,795 of 4,000 on b2k + c2k, 69.9% (v77 2,511).**
 - `curve.jsonl`: one row per iteration.
 
 Started with: `python scripts/rl/train_big.py rl-judge --init runs/_rl/ppo/rl-big/ckpt.pt --scale 2 --bin

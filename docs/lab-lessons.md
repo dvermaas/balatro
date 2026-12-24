@@ -1362,4 +1362,21 @@ What to trust:
   Then it levels off: iterations 16-22 sampled 63.7, 64.4, 63.2, 62.4, 63.7, 63.5, 62.6%, held-out argmax 192 -> 196 of 300. Stopped at
   iteration 23 to retune the learner on 16,000 games of that policy (`off_gen.py d2`), as its settings came from a policy
   that won 49.6%.
+- **Learned shops + v77's round search: 69.9% on both full sets, the first bot that beats v77** (2026-12-24, `rl-judge`
+  iteration 23, `models/rl/judge/it23.brlw`; `c2k-judge23-rs`, `b2k-judge23-rs`; no test seed among the 141,000 training seeds):
+
+  | set | learned shops, v77's rounds | v77 | died antes 1-4 | 5-7 | 8 |
+  |---|---|---|---|---|---|
+  | b2k | 1,397 of 2,000 (69.9%) | 1,254 (62.7%) | 150 (v77 87) | 304 (351) | 149 (308) |
+  | c2k | 1,398 of 2,000 (69.9%) | 1,257 (62.9%) | 160 (81) | 293 (370) | 149 (292) |
+
+  2,795 against 2,511 of 4,000: +7.1 points, z = 6.7 unpaired. Paired on c2k 0-899: 612 vs 561, 186/135, z = +2.9; against the
+  mean of four v77 plays on 0-449: 302 vs 268.2, +7.5 +- 2.5 points. ~5.0 CPU s a game (v77 4.4). The round search is worth more
+  to it (+5 to 6 points over `fast-play`) than iteration 5 suggested. It halves v77's losses at ante 8 and doubles those in
+  antes 1-4: the early deaths are now the clearest thing to win back. Killers: Violet Vessel 186 of 1,205 losses, Big Blind 151,
+  The Wall 100, The Needle 87, The Eye 72.
+- Learner settings re-tested at iteration 23's level (d2: 16,000 sampled games, 64.6% won; update on half, gain on the other half):
+  heads, lambda 0-0.2, lr 4e-4 +0.85 +- 0.55 points; lambda 0.5 +0.3, 0.8 +0.6; everything trained, lr 3e-4, 0.0; heads lr 1e-3
+  +1.7 +- 1.1; everything lr 1e-3 +4.0 +- 2.2 (KL 0.20: too far for the estimate). Critic's held-out EV of the win 0.115. An update
+  gave +3 to +4 at the start: with these inputs little is left. Hence the scoring gains (`gain.rs`, `RL_GAIN=1`, next entry).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
