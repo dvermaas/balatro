@@ -1359,4 +1359,7 @@ What to trust:
   v77 1,257): 2,576 against 2,511 of 4,000, +1.6 points, z ~ 1.5 unpaired** (v77's rows past c2k 899 went with an old
   container). c2k 0-899: 565 vs 561 (164/160), -0.35 +- 0.07 ante: it wins as often while dying much earlier when it loses
   (108 of 721 losses at antes 1-3). The round search should add to it (iteration 5: +11 wins of 450).
+  Then it levels off: iterations 16-22 sampled 63.7, 64.4, 63.2, 62.4, 63.7, 63.5, 62.6%, held-out argmax 192 -> 196 of 300. Stopped at
+  iteration 23 to retune the learner on 16,000 games of that policy (`off_gen.py d2`), as its settings came from a policy
+  that won 49.6%.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
