@@ -5,6 +5,8 @@ and the Rust inference (native/rlcore/src/net.rs):
   item   ItemNet: the flat network, with the logits of the joker-acquiring ids (buy_joker:<key>,
          replace_joker:<sold>@slot<k>) from one shared scorer over per-joker embeddings (milestone 9's attention
          variant; attention=False is its mean variant). BRLW format 2 (export_weights).
+  gain   an ItemNet on the RL_GAIN=1 schema: each action's `action_gain` entry (how much it moves the build's typical best
+         play, native/bot/src/gain.rs) times a trunk-dependent weight per action family, added to its logit. BRLW format 3.
 
 Both take forward(idx, offsets, vals, mask=None) and return (logits, value); ItemNet needs the legal mask (the item
 logits are computed for the legal joker-acquiring ids only; every other id keeps the flat head's logit).
@@ -19,7 +21,8 @@ import torch.nn.functional as F
 
 import train_bc as B
 
-FORMAT_FLAT, FORMAT_ITEM = 1, 2
+FORMAT_FLAT, FORMAT_ITEM, FORMAT_GAIN = 1, 2, 3
+GAIN_FAMILIES = ("buy_joker", "buy_consumable", "sell_joker", "use_consumable", "pick_pack_joker", "pick_pack_consumable", "replace_joker")
 
 
 def block(schema, name):
@@ -63,6 +66,30 @@ class ItemNet(nn.Module):
         self.fam_bias = nn.Parameter(torch.zeros(2))
         self.d = d
 
+    def add_gain(self, off, fams):
+        """The gain section: `off` = the action_gain block, fams = [(start, len)] of GAIN_FAMILIES. Zero: no effect yet."""
+        self.register_buffer("gain_layout", torch.tensor([off, *[x for f in fams for x in f]], dtype=torch.int64))
+        self.GU = nn.Linear(self.hidden[-1], len(fams))
+        nn.init.zeros_(self.GU.weight)
+        nn.init.zeros_(self.GU.bias)
+        fam = torch.full((self.flat.pi.out_features,), -1, dtype=torch.int64)
+        for k, (s, n) in enumerate(fams):
+            fam[s:s + n] = k
+        self.register_buffer("gain_fam", fam, persistent=False)
+
+    def gains(self, logits, h, idx, off, vals):
+        if not hasattr(self, "GU"):
+            return logits
+        m = idx >= int(self.gain_layout[0])
+        if not bool(m.any()):
+            return logits
+        seg = torch.repeat_interleave(torch.arange(h.shape[0]), torch.diff(torch.cat([off, torch.tensor([len(idx)])])))[m]
+        a = idx[m] - int(self.gain_layout[0])
+        f = self.gain_fam[a]
+        ok = f >= 0
+        seg, a, f = seg[ok], a[ok], f[ok]
+        return logits.index_put((seg, a), self.GU(h)[seg, f] * vals[m][ok], accumulate=True)
+
     @property
     def v(self):
         return self.flat.v
@@ -83,7 +110,7 @@ class ItemNet(nn.Module):
         rr = torch.cat([rr_b, rr_s])
         aa = torch.cat([aa_b + b0, aa_s + r0])
         if len(rr) == 0:
-            return logits, value
+            return self.gains(logits, h, idx, off, vals), value
         seg = torch.repeat_interleave(torch.arange(Bn), torch.diff(torch.cat([off, torch.tensor([len(idx)])])))
 
         def dense(o, n):
@@ -127,11 +154,29 @@ class ItemNet(nn.Module):
         x = torch.cat([cr, e_in, e_out, summ, is_swap[:, None].float()], 1)
         s = self.score(x)[:, 0] + self.fam_bias[is_swap.long()]
         logits = logits.index_put((rr, aa), s)
-        return logits, value
+        return self.gains(logits, h, idx, off, vals), value
 
 
 def is_item_state(sd):
     return "E.weight" in sd
+
+
+def trainable(m, which):
+    """The parameters a run trains. all; heads: everything but the observation embedding; new: heads and the embedding rows
+    of the scoring-gain inputs (a gain network's `power` and `action_gain` entries); item: the joker scorer (and gains)."""
+    out = []
+    for k, p in m.named_parameters():
+        on = which == "all" or (which in ("heads", "new") and "emb" not in k) or (which == "item" and not k.startswith("flat."))
+        if which == "new" and k == "flat.emb.weight":
+            first = int(m.gain_layout[0]) - 6  # the 6 `power` entries sit right before action_gain
+            keep = torch.zeros(p.shape[0], 1)
+            keep[first:] = 1
+            p.register_hook(lambda g, keep=keep: g * keep)
+            on = True
+        p.requires_grad_(on)
+        if on:
+            out.append(p)
+    return out
 
 
 def net_from_state(sd):
@@ -143,6 +188,9 @@ def net_from_state(sd):
     if pre:
         m = ItemNet(obs_dim, n_actions, sd["layout"].tolist(), hidden, d=sd["E.weight"].shape[1], attention=bool(int(sd["attention_flag"])),
                     s1=sd["score.0.weight"].shape[0], s2=sd["score.2.weight"].shape[0], n_value=n_value)
+        if "GU.weight" in sd:
+            g = sd["gain_layout"].tolist()
+            m.add_gain(g[0], list(zip(g[1::2], g[2::2])))
     else:
         m = B.Net(obs_dim, n_actions, hidden, n_value=n_value)
     m.load_state_dict(sd)
@@ -157,7 +205,7 @@ def export_weights(model, path, schema_hash, obs_dim, n_actions):
     w = lambda f, t: f.write(t.detach().cpu().float().contiguous().numpy().astype("<f4").tobytes())
     with open(path, "wb") as f:
         f.write(b"BRLW")
-        f.write(struct.pack("<IQII", FORMAT_ITEM, schema_hash, obs_dim, n_actions))
+        f.write(struct.pack("<IQII", FORMAT_GAIN if hasattr(model, "GU") else FORMAT_ITEM, schema_hash, obs_dim, n_actions))
         f.write(struct.pack("<I", len(f_.hidden)))
         f.write(struct.pack(f"<{len(f_.hidden)}I", *f_.hidden))
         f.write(struct.pack("<I", f_.v.out_features))
@@ -177,3 +225,8 @@ def export_weights(model, path, schema_hash, obs_dim, n_actions):
             w(f, lin.weight)
             w(f, lin.bias)
         w(f, model.fam_bias)
+        if hasattr(model, "GU"):
+            g = model.gain_layout.tolist()
+            f.write(struct.pack(f"<II{len(g) - 1}I", g[0], (len(g) - 1) // 2, *g[1:]))
+            w(f, model.GU.weight)
+            w(f, model.GU.bias)

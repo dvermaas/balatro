@@ -9,8 +9,7 @@ return is the win alone), with its standard error over games. In-sample is the s
 Critics are cross-fitted inside the training fold (never trained on a game they score, held-out games included).
 
 keys: lam (0.95), lr (3e-4), ep (4), bs (4096), n (training games, 0 = the fold), reward (mix = progress + win, win),
-critic (small, full, deep = critic.py on 4 parts, none), clip (0.2), ent (0), seed, train (all; heads = everything but the observation embedding;
-item = the joker scorer only), wd (AdamW weight decay toward the old weights, 0).
+critic (small, full, deep = critic.py on 4 parts, none), clip (0.2), ent (0), seed, train (all, heads, new, item: nets.trainable), wd (AdamW weight decay toward the old weights, 0).
 
 Per-game gains are kept in DIR/cache/res_NAME.npy; "summary" instead of the settings prints them all, each paired with the
 first. Critics' values are cached, so settings can run as parallel processes (OMP_NUM_THREADS=1) once they exist.
@@ -292,9 +291,7 @@ def main():
                 use = np.isin(a.rows, tr.rows, assume_unique=True)
                 lp = lp[use]
             m = copy.deepcopy(actor0).train()
-            ps = [q for k, q in m.named_parameters() if o["train"] == "all" or (o["train"] == "heads" and "emb" not in k) or (o["train"] == "item" and not k.startswith("flat."))]
-            for q in m.parameters():
-                q.requires_grad_(any(q is z for z in ps))
+            ps = N.trainable(m, o["train"])
             opt = Pull(ps, o["lr"], o["wd"])
             args = types.SimpleNamespace(ppo_epochs=o["ep"], bs=o["bs"], clip=o["clip"], ent=o["ent"], max_grad=1.0, target_kl=1.0, anchor=0.0)
             T.ppo_update(m, None, opt, tr, lp, adv[use], args, 0.0, np.random.default_rng(o["seed"]))

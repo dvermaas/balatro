@@ -880,6 +880,7 @@ fn play(seed: &str) -> Result<Value, String> {
 
 fn main() {
     let _ = jevbot::experiment::get(); // JEVLAB_EXP flags, including simcore's FREE_DISCARD for the rollouts
+    let _ = rlcore::obs::EXTRA.set(jevbot::gain::extra); // the RL_GAIN=1 observation blocks
     let a: Vec<String> = std::env::args().skip(1).collect();
     let opt = |k: &str| a.iter().position(|x| x == k).and_then(|i| a.get(i + 1)).cloned();
     let mut seeds: Vec<String> = match (opt("--seeds"), opt("--set")) {

@@ -87,6 +87,7 @@ macro_rules! py_note {
 
 /// What changed in this version, newest first; each note ends "Based on: " + the one before.
 pub const VERSION_NOTE: &str = concat!(
+    "v77 + lab tooling (plays unchanged): fast-play (rounds for the network's practice games) and gain.rs, the scoring gains the rlcore network may read (RL_GAIN=1). Based on: ",
     "v77 + lab tooling (plays unchanged): JEVLAB_FORK finishes the run many times from a shop decision (forked copies of the game, fresh luck, the rlcore network or v77 itself playing on) to compare its options. Based on: ",
     "v77 + lab tooling (plays unchanged): rs-oracle lets the round search see the real draw order, to measure how much better round play could win (never for play). Based on: ",
     "v77 + lab tooling (plays unchanged): rollout-swap=M lets forecast rollouts with full joker slots sell their least valued joker for a shop joker worth M more. Based on: ",

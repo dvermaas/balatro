@@ -457,15 +457,18 @@ pub fn hand_type(i: usize) -> HandType {
     hand_of(HAND_NAMES[i]).expect("kernel hand names are rumbot-sim labels")
 }
 
+/// The game's own Four Fingers / Shortcut / Smeared Joker, as the kernel's classifier mods.
+pub fn hand_mods(g: &GameState) -> u8 {
+    let live = |n: &str| g.jokers.iter().any(|j| !j.borrow().debuffed && j.borrow().spec.name == n);
+    (if live("Four Fingers") { kernel::MOD_FOUR_FINGERS } else { 0 })
+        | if live("Shortcut") { kernel::MOD_SHORTCUT } else { 0 }
+        | if live("Smeared Joker") { kernel::MOD_SMEARED } else { 0 }
+}
+
 /// Lab `hand-mods`: the rollout game's own Four Fingers / Shortcut / Smeared Joker, for the kernel's classifier.
 fn set_hand_mods(g: &GameState) {
     if kernel::mods_on() {
-        let live = |n: &str| g.jokers.iter().any(|j| !j.borrow().debuffed && j.borrow().spec.name == n);
-        kernel::set_mods(
-            if live("Four Fingers") { kernel::MOD_FOUR_FINGERS } else { 0 }
-                | if live("Shortcut") { kernel::MOD_SHORTCUT } else { 0 }
-                | if live("Smeared Joker") { kernel::MOD_SMEARED } else { 0 },
-        );
+        kernel::set_mods(hand_mods(g));
     }
 }
 

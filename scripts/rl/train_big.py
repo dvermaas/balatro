@@ -76,15 +76,20 @@ def main():
         src = torch.load(a.init, map_location="cpu", weights_only=False)["actor"]
         for q in ("flat.pi.weight", "flat.pi.bias", "score.4.weight", "score.4.bias", "fam_bias"):
             src[q] = src[q] * a.scale
+        init_hash = torch.load(a.init, map_location="cpu", weights_only=False).get("schema_hash")
         assert a.bin and "/native/target/" not in os.path.realpath(a.bin), "--bin: a pinned copy"
         ck = dict(cfg={**SET, "bin": os.path.abspath(a.bin), "seed_data": a.seed_data, "init": f"{a.init} x{a.scale}"}, iter=0, curve=[], actor=src, critic=None, opt_a=None)
+        if init_hash:
+            ck["schema_hash"] = init_hash
     cfg = ck["cfg"]
     for k in SET:  # a setting given on the command line replaces the run's from here on
         if getattr(a, k) is not None:
             cfg[k] = getattr(a, k)
     c = types.SimpleNamespace(**cfg)
     actor = N.net_from_state(ck["actor"])
-    ps = [p for n, p in actor.named_parameters() if c.train == "all" or (c.train == "heads" and "emb" not in n) or (c.train == "item" and not n.startswith("flat."))]
+    ps = N.trainable(actor, c.train)
+    if hasattr(actor, "GU"):
+        os.environ["RL_GAIN"] = "1"  # the games' observations carry the scoring gains
     opt = torch.optim.Adam(ps, lr=c.lr)
     if ck["opt_a"] and ck.get("trained") == c.train:
         opt.load_state_dict(ck["opt_a"])

@@ -33,6 +33,13 @@
 //! c = Wc trunk + bc; logit = MLP([c, e_in, e_out, summary, is_swap]) + fam_bias[is_swap]. Other ids keep the
 //! format-1 logits.
 //!
+//! Format 3 (`RL_GAIN=1` schemas): the format-2 body, then the gain section, a trunk-dependent weight per action family on
+//! the observation's `action_gain` entry of the action itself (added to its logit, after the item scorer):
+//!
+//! ```text
+//! u32 gain_off  u32 n_fam  (u32 start  u32 len)[n_fam]   f32 Wg[n_fam][hidden_{L-1}]  f32 bg[n_fam]
+//! ```
+//!
 //! Every hidden layer is followed by ReLU. Loading refuses a file whose schema hash, obs_dim or n_actions differ
 //! from this build's rlcore schema.
 
@@ -41,6 +48,7 @@ use std::io::Read;
 pub const MAGIC: &[u8; 4] = b"BRLW";
 pub const FORMAT: u32 = 1;
 pub const FORMAT_ITEM: u32 = 2;
+pub const FORMAT_GAIN: u32 = 3;
 
 pub struct Net {
     pub obs_dim: usize,
@@ -55,6 +63,31 @@ pub struct Net {
     wv: Vec<f32>,
     bv: Vec<f32>,
     item: Option<Item>,
+    gain: Option<Gain>,
+}
+
+/// The format-3 gain section (see the module docs).
+struct Gain {
+    off: usize,
+    fams: Vec<(usize, usize)>,
+    w: Vec<f32>,
+    b: Vec<f32>,
+}
+
+impl Gain {
+    /// Add coefficient x gain to the logits `l` of `legal` (ascending ids).
+    fn add(&self, t: &Trunk, idx: &[u16], val: &[f32], legal: &[u16], l: &mut [f32]) {
+        let n = t.0.len();
+        let first = idx.partition_point(|&i| (i as usize) < self.off);
+        let mut coef: Vec<Option<f32>> = vec![None; self.fams.len()];
+        for (&i, &v) in idx[first..].iter().zip(&val[first..]) {
+            let a = i as usize - self.off;
+            let Ok(k) = legal.binary_search(&(a as u16)) else { continue };
+            let Some(f) = self.fams.iter().position(|&(s, len)| a >= s && a < s + len) else { continue };
+            let c = *coef[f].get_or_insert_with(|| self.b[f] + dot(&self.w[f * n..(f + 1) * n], &t.0));
+            l[k] += c * v;
+        }
+    }
 }
 
 /// The format-2 item scorer (see the module docs).
@@ -115,8 +148,8 @@ impl Net {
         }
         let mut p = 4;
         let fmt = rd_u32(b, &mut p)?;
-        if fmt != FORMAT && fmt != FORMAT_ITEM {
-            return Err(format!("weight format {fmt}, expected {FORMAT} or {FORMAT_ITEM}"));
+        if ![FORMAT, FORMAT_ITEM, FORMAT_GAIN].contains(&fmt) {
+            return Err(format!("weight format {fmt}, expected {FORMAT}, {FORMAT_ITEM} or {FORMAT_GAIN}"));
         }
         let hash = u64::from_le_bytes(b.get(p..p + 8).ok_or("truncated")?.try_into().unwrap());
         p += 8;
@@ -147,11 +180,22 @@ impl Net {
         let bp = rd_f32s(b, &mut p, n_actions)?;
         let wv = rd_f32s(b, &mut p, n_value * h)?;
         let bv = rd_f32s(b, &mut p, n_value)?;
-        let item = if fmt == FORMAT_ITEM { Some(Item::read(b, &mut p, h, n_actions, obs_dim)?) } else { None };
+        let item = if fmt != FORMAT { Some(Item::read(b, &mut p, h, n_actions, obs_dim)?) } else { None };
+        let gain = if fmt == FORMAT_GAIN {
+            let off = rd_u32(b, &mut p)? as usize;
+            let nf = rd_u32(b, &mut p)? as usize;
+            let fams = (0..nf).map(|_| Ok((rd_u32(b, &mut p)? as usize, rd_u32(b, &mut p)? as usize))).collect::<Result<Vec<_>, String>>()?;
+            if off + n_actions != obs_dim || fams.iter().any(|&(s, l)| s + l > n_actions) {
+                return Err("bad gain section in weight file".into());
+            }
+            Some(Gain { off, fams, w: rd_f32s(b, &mut p, nf * h)?, b: rd_f32s(b, &mut p, nf)? })
+        } else {
+            None
+        };
         if p != b.len() {
             return Err(format!("{} trailing bytes in weight file", b.len() - p));
         }
-        Ok(Net { obs_dim, n_actions, hidden, n_value, w0t, b0, layers, wp, bp, wv, bv, item })
+        Ok(Net { obs_dim, n_actions, hidden, n_value, w0t, b0, layers, wp, bp, wv, bv, item, gain })
     }
 
     /// Trunk activations for a sparse observation.
@@ -208,6 +252,9 @@ impl Net {
             }
         };
         let mut logits = logits;
+        if let Some(gn) = &self.gain {
+            gn.add(&t, idx, val, legal, &mut logits);
+        }
         if let Some((id, b)) = bias {
             if let Some(k) = legal.iter().position(|&a| a == id) {
                 logits[k] += b;
@@ -258,6 +305,13 @@ impl Net {
         if let Some(it) = &self.item {
             let mut l: Vec<f32> = legal.iter().map(|&a| all[a as usize]).collect();
             it.overwrite(&t, idx, val, legal, &mut l);
+            for (&a, x) in legal.iter().zip(l) {
+                all[a as usize] = x;
+            }
+        }
+        if let Some(gn) = &self.gain {
+            let mut l: Vec<f32> = legal.iter().map(|&a| all[a as usize]).collect();
+            gn.add(&t, idx, val, legal, &mut l);
             for (&a, x) in legal.iter().zip(l) {
                 all[a as usize] = x;
             }

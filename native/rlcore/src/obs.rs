@@ -95,6 +95,22 @@ fn composition_rows() -> Vec<String> {
 
 static LAYOUT: OnceLock<Layout> = OnceLock::new();
 
+/// `RL_GAIN=1`: two more blocks at the end, `power` (the build's typical best play against the blinds ahead) and
+/// `action_gain` (by vocabulary id: what each joker or planet action does to it). rlcore cannot score hands, so the
+/// numbers come from `EXTRA`, set by the caller (jevbot::gain). The other entries keep their places.
+pub fn gain_on() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("RL_GAIN").is_ok_and(|v| v == "1"))
+}
+pub const POWER_ROWS: &[&str] = &["log_mean_div5", "log_p25_div5", "margin_next", "margin_boss", "margin_next_ante_boss", "margin_ante8_boss"];
+pub type ExtraFn = fn(&GameState) -> (Vec<f32>, Vec<(usize, f32)>);
+pub static EXTRA: OnceLock<ExtraFn> = OnceLock::new();
+type Sparse = (Vec<u16>, Vec<f32>);
+thread_local! {
+    /// The last state's extras, by its other entries: the policy and the log encode the same state one after the other.
+    static LAST: std::cell::RefCell<Option<(Sparse, Sparse)>> = const { std::cell::RefCell::new(None) };
+}
+
 pub fn layout() -> &'static Layout {
     LAYOUT.get_or_init(build_layout)
 }
@@ -153,6 +169,11 @@ fn build_layout() -> Layout {
         // v2: which joker each shop slot holds (replace_joker names its shop slot)
         ("shop_slot_jokers", slots(SHOP_CARD_SLOTS), jokers_slot),
     ];
+    let mut spec = spec;
+    if gain_on() {
+        spec.push(("power", s(POWER_ROWS), s(&["v"])));
+        spec.push(("action_gain", (0..crate::vocab::n_actions()).map(|i| format!("a{i}")).collect(), s(&["v"])));
+    }
     let mut blocks = Vec::new();
     let mut off = 0;
     for (name, rows, cols) in spec {
@@ -279,7 +300,29 @@ impl Encoder {
                 *v = 0.0;
             }
         }
+        if gain_on() {
+            Self::extend(g, &mut idx, &mut val);
+        }
         (idx, val)
+    }
+
+    fn extend(g: &GameState, idx: &mut Vec<u16>, val: &mut Vec<f32>) {
+        let hit = LAST.with(|c| c.borrow().as_ref().filter(|(k, _)| k.0 == *idx && k.1 == *val).map(|(_, x)| x.clone()));
+        let (xi, xv) = hit.unwrap_or_else(|| {
+            let (power, gains) = EXTRA.get().expect("RL_GAIN needs obs::EXTRA")(g);
+            let (po, ao) = (layout().block("power").offset, layout().block("action_gain").offset);
+            let mut x: Sparse = (Vec::new(), Vec::new());
+            for (i, v) in power.iter().enumerate().map(|(i, v)| (po + i, *v)).chain(gains.iter().map(|(a, v)| (ao + a, *v))) {
+                if v != 0.0 {
+                    x.0.push(i as u16);
+                    x.1.push(v);
+                }
+            }
+            LAST.with(|c| *c.borrow_mut() = Some(((idx.clone(), val.clone()), x.clone())));
+            x
+        });
+        idx.extend(xi);
+        val.extend(xv);
     }
 
     /// Encode `g` densely (length `layout().dim`).
