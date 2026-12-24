@@ -1337,4 +1337,19 @@ What to trust:
   So every PPO run here learned with a critic too weak to carry it. The critic grows with games (`off_critic.py`, held-out
   explained variance of the win): 0.06 the small one, 0.148 on 4,000 games, 0.162 on 8,000, 0.179 on 12,800 (embedding 128,
   dropout 0.6: `critic.py`). `train_big.py` is the trainer built on it.
+  With that critic (cross-fitted, held-out EV of the win 0.17), one pass, gain on unseen games (KL of the update): lambda 0.8
+  +1.9, 0.5 +2.8, 0.3 +3.0, **0 +3.9** (+-0.7 each, KL 0.012-0.018); all but the embedding at lambda 0.3 +3.4 +- 0.6 (KL 0.010),
+  at lr 1e-3 +6.4 +- 1.2 (KL 0.06); 3,200 training games instead of 8,000 +3.0 (as good), at lr 1e-3 +7.1 +- 1.4 (KL 0.08).
+- **`rl-judge`: the first training that climbs past v77's level** (`train_big.py`, 2026-12-24: from `rl-big`'s iteration 6 at
+  half temperature, the new critic on the last 16,000 games, lambda 0.2, all but the embedding, lr 1e-3, one pass, 3,200 games
+  an iteration, ~9 min each). Sampled wins 48.2 -> 55.1 -> 57.4 -> 57.8 -> 58.7% (SE 0.9) in four updates; the runs before
+  it gained nothing in 40. Iteration 5 on c2k 0-449 (v77 268 there, mean of its four plays 268.2):
+
+  | who | wins | against v77 | s a game |
+  |---|---|---|---|
+  | where it started (`ppo-item` it40), `fast-play` | 218 of 450 | 55/105, z = -4.0 | 0.5 |
+  | iteration 5, `fast-play` | 265 of 450 | 77/80 | 0.5 |
+  | iteration 5 with v77's round search | 276 of 438 (v77 261) | 84/69, z = +1.2 | 4.4 |
+
+  (The last run hit its time limit after 438 games.) Level with v77 or a little ahead, not yet a proven win.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
