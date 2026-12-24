@@ -128,7 +128,10 @@ tested in the simulator first (next section).
   `chunk.sh` (play a chunk), `cmp.py` (paired comparison), `subset.py` and `splice.py` (changes that only act under
   some bosses), `verrow.py` (version rows). How to judge a result: [docs/lab-lessons.md](docs/lab-lessons.md),
   "How to experiment".
-- **Current baseline (v77, 2026-11-10)**, code only (no JEV), arm F, rumbot: on the two 2,000-seed sets the bot wins
+- **Best bot (v77+RL, 2026-12-24)**: a network trained by self-play makes every decision outside rounds and v77 plays the rounds:
+  **69.9%** of runs won on both 2,000-seed sets. Lab: `JEVLAB_RLPOLICY=models/rl/judge/it23.brlw jevlab --seeds ... --arm F`
+  (not wired into the panel or the real game yet).
+- **Hand-written baseline (v77, 2026-11-10)**, code only (no JEV), arm F, rumbot: on the two 2,000-seed sets the bot wins
   **62.7%** and **62.9%** of runs (mean ante 7.48 and 7.48; every seed played on v77). v31 won about 20% (mean ante ~6.6); the gains since
   came from the shop forecast's fixes, blind skips for tags, the joker values and the in-round search
   ([docs/lab-lessons.md](docs/lab-lessons.md) has every experiment; numbers per version in
