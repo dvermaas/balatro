@@ -154,6 +154,10 @@ def main():
         critic = fit_critic()
         row.update({f"sampled_{k}": v for k, v in gs.items()}, games_per_s=gs["games"] / wall, learn_s=t2 - t1, critic_s=time.time() - t2, seconds=time.time() - t0)
         ck["curve"].append(row)
+        new_sd = actor.state_dict()  # ema: a running average of the policies, 1/5 the newest one
+        old_sd = ck.get("ema") or {k: x.clone() for k, x in new_sd.items()}
+        ck["ema"] = {k: old_sd[k] + 0.2 * (x - old_sd[k]) if x.is_floating_point() else x.clone() for k, x in new_sd.items()}
+        N.export_weights(N.net_from_state(ck["ema"]), os.path.join(d, "ema.brlw"), schema_hash, dim, actor.flat.pi.weight.shape[0])
         ck.update(actor=actor.state_dict(), opt_a=opt.state_dict(), trained=c.train, critic=dict(cfg=critic.cfg, state=critic.state_dict()), schema_hash=schema_hash)
         T.atomic_torch(ck, cp)
         T.atomic_write(os.path.join(d, "curve.jsonl"), "".join(json.dumps(x) + "\n" for x in ck["curve"]))
