@@ -1352,4 +1352,6 @@ What to trust:
   | iteration 5 with v77's round search | 276 of 438 (v77 261) | 84/69, z = +1.2 | 4.4 |
 
   (The last run hit its time limit after 438 games.) Level with v77 or a little ahead, not yet a proven win.
+  Iterations 5-10 at the same settings: sampled 58.5, 56.9, 58.3, 57.3, 57.0, 60.9%, held-out argmax 153, 184, 190 of 300 at
+  iterations 0, 5, 10, mean ante 7.15 -> 6.95 -> 7.12, KL 0.04-0.11 an update: steps too large. lr 4e-4 from iteration 11.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

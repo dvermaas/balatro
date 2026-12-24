@@ -57,3 +57,14 @@ first). Validation (200 e16k seeds, `seeds-val200.txt`): v77 wins 123 (61.5%); t
   0.075 overrules a game. After ~5,500 games the network holds no preference strong enough to beat the +6 on v77's
   action: it plays v77. Stopped there: one win/loss bit a game over ~70 decisions, under v77's own 28% luck, is too
   little signal for this budget (log, "The network may overrule v77").
+
+## judge (run `rl-judge`, `scripts/rl/train_big.py`: PPO with the critic that generalises)
+
+Same network and format as ppo-item, with v77's rounds. Play with `JEVLAB_RLORDER=dagger JEVLAB_EXP=fast-play` (fast) or
+without `JEVLAB_EXP` (v77's round search).
+- `it5.brlw`: after 5 iterations (16,000 games): c2k 0-449 265 wins fast, 276 of 438 with the round search (v77 268, 261).
+- `it11.brlw`: after 11 iterations (35,200 games), before the step size was cut; not tested on c2k yet.
+- `curve.jsonl`: one row per iteration.
+
+Started with: `python scripts/rl/train_big.py rl-judge --init runs/_rl/ppo/rl-big/ckpt.pt --scale 2 --bin
+runs/_rl/bin/jevlab-rl20 --seed-data d1 --lam 0.2 --train heads --lr 0.001`; `--lr 0.0004` from iteration 11.
