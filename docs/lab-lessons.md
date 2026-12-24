@@ -1387,4 +1387,11 @@ What to trust:
   one pass). Training only the gain section (1,799 numbers: how much a bigger best hand is worth, by family and situation), lr 1e-2:
   +1.31 +- 0.35 points of wins, and as much in-sample (+1.65), so nothing is overfitted. The old network's heads on the same games:
   -0.12 +- 0.60 held out for +3.5 in-sample. With the new embedding rows too the in-sample gain grows to +5 and more, the held-out gain does not.
+  Bigger steps: gain section lr 3e-2 +4.35 +- 1.18 (KL 0.16), heads 4e-4 with the gain section x25 and only the 6 `power` rows of the
+  embedding (`headsp`) +2.85 +- 0.85 (KL 0.05), gain section 1e-2 with the `power` rows 1e-3 (`gainp`) +1.89 +- 0.44.
+- **One update with the scoring gains: +3.3 points in real games** (`off_apply.py` on all 16,000 games of d3, then 4,000 seeds the
+  test sets do not hold, `fast-play`; `e4k-*`): it23 2,612 (65.3%); `headsp` 2,745 (68.6%), 412/279, z = +5.1, ante +0.12 +- 0.02; gain
+  section lr 3e-2 2,739, 391/264, z = +5.0; `gainp` 2,651, z = +1.9. The offline estimate was about right (+2.85, +4.35, +1.89).
+  Self-play goes on from the `headsp` one (`rl-gain`, `models/rl/gain/g0.pt`). Format-3 weights need `RL_GAIN=1` in jevlab's environment
+  (every game errors in seconds without it).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
