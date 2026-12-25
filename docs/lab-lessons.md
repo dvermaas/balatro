@@ -1480,4 +1480,16 @@ What to trust:
 
   PPO at lambda 0.2 climbs the critic's opinion, and at it31 that no longer points to more wins. No single d4 row is clearly away from zero, so there is no proof of a
   better direction either. **Run dir_test.py before any further training run: it takes 25 minutes and costs no games.** Next: a critic from several times the games (`critic_data.py`).
+- **The critic is short of games** (`critic_data.py`: trained on half of d4, or that and 35,200 games of rl-gain's last five and rl-pair2's six iterations; scored on the other half;
+  true effect of single actions its V(after) - V(before) shows, points (z)):
+
+  | critic | EV of the win | swap | pick joker | item | pack | card | reroll |
+  |---|---|---|---|---|---|---|---|
+  | 8,000 games | 0.134 | 1.1 (5.1) | 1.5 (4.5) | 0.6 (6.0) | 0.4 (2.6) | 1.4 (5.8) | 1.6 (10.5) |
+  | 43,200 games | 0.160 | 1.8 (7.8) | 2.1 (6.2) | 0.8 (7.6) | 1.0 (5.6) | 1.7 (7.8) | 2.2 (13.8) |
+  | 43,200, dropout 0.4 | 0.163 | 1.2 (5.7) | 1.7 (5.0) | 0.4 (4.5) | 0.9 (5.8) | 1.2 (4.9) | 1.8 (11.2) |
+  | 43,200, twice as wide, dropout 0.5 | 0.160 | 1.5 (6.8) | 1.9 (5.4) | 0.4 (4.2) | 0.8 (5.2) | 1.0 (4.3) | 1.9 (11.8) |
+  | 43,200, four passes | 0.159 | 1.5 (6.5) | 1.5 (4.3) | 0.8 (7.7) | 0.8 (4.7) | 1.6 (7.2) | 2.2 (14.0) |
+
+  Games help on everything but vouchers (2.1 to 1.8); size, dropout and passes do not. Judge a critic by the true effect it shows, not by its EV (dropout 0.4 has the best EV and nearly the worst effects).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

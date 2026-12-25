@@ -1,6 +1,6 @@
 """Do the critic's directions win games? python scripts/rl/dir_test.py DIR CKPT SPEC... [disp=NAME:FROM.pt:TO.pt ...]
 
-SPEC = critic:lambda:part, critic deep (off_test.py's cache) or pair (train_big.py --td's kind), part headsp (what the runs train) or
+SPEC = critic:lambda:part, critic deep (off_test.py's cache), pair (train_big.py --td's kind) or big (critic_data.py: with the buffers' games), part headsp (what the runs train) or
 inputs (the 7,000 old rows of the embedding). The direction is the Adam-like step (the gain section x 25) of the policy gradient with
 those advantages, from one half of the games, scaled to a KL of 0.001 a decision, and it is scored on the other half, to first order:
   critic = by the critic's own advantages (what PPO believes)
@@ -48,6 +48,19 @@ def main():
         if not os.path.exists(p):
             np.save(p, G_.pair_values(ds, folds, ds["obs_dim"]))
         V["pair"] = np.load(p)
+    if any(s[0] == "big" for s in specs):  # each half judged by a critic of the other half and every game in the runs' buffers
+        p = os.path.join(c, "big_mix.npy")
+        if not os.path.exists(p):
+            import critic as C
+            import critic_data as CD  # (it cuts the observations to rl-gain's inputs)
+            import train_big as TB
+            more, _ = CD.buffers()
+            x = np.zeros(n, np.float32)
+            for k in (0, 1):
+                m_ = C.fit([(ds, folds[k].rows, TB.targets(ds, folds[k].rows))] + more, CD.DIM, ep=2, seed=k)
+                x[folds[1 - k].rows] = C.predict(m_, ds, folds[1 - k].rows).sum(1)
+            np.save(p, x)
+        V["big"] = np.load(p)
     A = O.Games(ds, data, np.arange(ng))
     rows = A.rows
     game = ds["game"][rows]
