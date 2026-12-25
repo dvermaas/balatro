@@ -1408,4 +1408,9 @@ What to trust:
   size, debuffs, levels, The Eye, The Mouth, The Psychic, Crimson Heart, Chicot), as 5 rows (`boss_power`) and one entry per action
   (`action_gain_boss`, vouchers included). 80 of 80 games identical after conversion, +15% time. Mean cost of the rule in
   log10: Needle 0.56, Eye 0.36, Crimson Heart 0.23, Flint 0.14, Mouth 0.13.
+  **They do not help.** d4 (16,000 sampled games of iteration 31, 75.9% won): held-out estimates of one update were good (both gain sections
+  lr 1e-2 +4.0 +- 0.6, boss section alone lr 3e-2 +2.4 +- 0.7, `headsp` +2.3 +- 0.9, `headsp1` without the boss +0.9 +- 0.9) but the two folds
+  disagreed (+6.2/+1.9) and in 4,000 real games each updated policy is level or worse: 3,082, 3,083, 3,046, 3,074 against iteration 31's 3,102
+  (z -1.1, -0.8, -2.1, -1.2). At KL 0.03-0.12 the first-order estimate is not to be trusted, and near the top of what these inputs
+  allow even 16,000 games give no step that wins more. The code stays (off without `RL_GAIN=2`).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
