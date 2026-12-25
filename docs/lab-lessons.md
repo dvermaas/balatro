@@ -1462,4 +1462,22 @@ What to trust:
 - **Folds that share a critic agree on its mistakes** (`grad_test.py`): ten folds of d4's games agree on the policy gradient in every part of the network (z +4 to +6.4, about the
   most ten folds can show), at it31, where following it lost games. The critic is the same function in every fold, so this does not say the gradient is right. `dir_test.py`
   scores the critic's directions by win - V on games it was not made from, which is unbiased.
+- **it31 stopped where the critic stops being right, not where nothing is left** (`dir_test.py`: a step of KL 0.001 a decision along the gradient from half the games, scored on
+  the other half; points of wins, what the critic believes / what is really won):
+
+  | set | critic, lambda | critic believes | really won |
+  |---|---|---|---|
+  | d3 (it23, before the gains) | rl-gain's, 0.2 | +1.41 | +0.85 +- 0.18 |
+  | d3 | two halves, 0.2 | +1.18 | +0.79 +- 0.18 |
+  | d4 (it31) | rl-gain's, 0.2 | +0.09 | -0.33 +- 0.16 |
+  | d4 | two halves, 0.2 | +0.16 | -0.15 +- 0.17 |
+  | d4 | rl-gain's, 0.6 | +0.09 | -0.15 +- 0.17 |
+  | d4 | rl-gain's, 0.95 | +0.22 | +0.12 +- 0.16 |
+  | d4 | two halves, 0.95 | +0.25 | +0.08 +- 0.17 |
+  | d4, the input embedding | two halves, 0.2 | +0.13 | -0.08 +- 0.15 |
+  | d4, the input embedding | rl-gain's, 0.95 | +0.24 | +0.20 +- 0.15 |
+  | d4, the way rl-pair2 moved | - | +0.64 | -0.07 +- 0.16 |
+
+  PPO at lambda 0.2 climbs the critic's opinion, and at it31 that no longer points to more wins. No single d4 row is clearly away from zero, so there is no proof of a
+  better direction either. **Run dir_test.py before any further training run: it takes 25 minutes and costs no games.** Next: a critic from several times the games (`critic_data.py`).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
