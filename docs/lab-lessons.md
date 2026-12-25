@@ -1457,4 +1457,9 @@ What to trust:
   shows the same on fixed games: 0.126, 0.105, 0.085, 0.071, the spread of its predictions 0.101 to 0.054, the agreement on swaps 0.40 to 0.32. At lambda 0.9 a target looks about ten decisions
   ahead, so the results reach the early decisions only through the last critic, and the shrinking of every fit adds up. `--td` now fits to the results
   first, every iteration, and then once to lambda-returns (the first row of that test). The first comparison missed it because it only did one round: test a learner's part the way the run will use it.
+- **The steadier critic made the bot worse** (rl-pair2, fixed, from it31): sampled wins 76.1, 76.0, 76.0, 76.2, 75.5, 73.9%, and after six iterations 2,989 of the 4,000
+  fast-play games against it31's 3,102 (354 / 467 won by one side, z = -3.9). Dropped.
+- **Folds that share a critic agree on its mistakes** (`grad_test.py`): ten folds of d4's games agree on the policy gradient in every part of the network (z +4 to +6.4, about the
+  most ten folds can show), at it31, where following it lost games. The critic is the same function in every fold, so this does not say the gradient is right. `dir_test.py`
+  scores the critic's directions by win - V on games it was not made from, which is unbiased.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
