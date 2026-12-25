@@ -32,6 +32,7 @@ Win rate over both fixed 2,000-seed sets (b2k + c2k, `samples/cloud-lab/seeds-*.
 | v77 | rules correctness: Stone cards, The Arm, The Soul, Wraith (no harm, for the real game) | 62.8% | 7.48 |
 | v77+RL | a network trained by self-play makes every decision outside rounds (`models/rl/judge/it23.brlw`); v77 plays the rounds | **69.9%** | 7.33 |
 | v77+RL2 | the same, the network also sees how much each joker and planet raises the build's typical best hand (`models/rl/gain/it31.brlw`, `RL_GAIN=1`) | **80.6%** (80.0 / 81.3) | 7.64 |
+| v77+RL3 | the same network, trained further in big steps along who won instead of the critic's opinion (`models/rl/step/rl-step-it9.brlw`, `RL_GAIN=1`) | **82.5%** (82.3 / 82.8) | 7.72 |
 
 (v59 changed the simulator, so numbers before and after it are not strictly comparable.)
 
@@ -1516,4 +1517,5 @@ What to trust:
 - **rl-step works: 3,188 wins against it31's 3,102 on the 4,000 comparison seeds after nine steps** (fast-play, 436/350, z = +3.1, ante +0.095 +- 0.019). Sampled wins by step (6,400 games each, error
   0.5; it31's level over 76,800 games is 76.05%): 76.4, 76.7, 78.2, 77.8, 78.7, 78.1, 79.0, 78.2, 79.6. Each step's direction, scored by the wins of the next games it was
   not made from (`held_out`, points per KL 0.001): +0.30 to +0.98 seven times out of eight, once -0.31. Joker swaps a game rose from 5.4 to 6.8, entropy fell from 0.123 to 0.117. An iteration takes 18 minutes, one with a critic refit 25. Weights `models/rl/step/rl-step-it9.brlw`.
+  **Full strength, all 4,000 test games: 3,301 (82.5%) against it31's 3,225**: b2k 1,645 / 1,600 (208/163), c2k 1,656 / 1,625 (173/142); together 381/305, z = +2.9. The run goes on.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

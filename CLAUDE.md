@@ -11,11 +11,12 @@ git history up to `4628654`. See README.md for setup.
   improving, and JEV mostly went with the code's recommendations (the user's observation from the real-game
   runs), so it cannot add beyond them. JEV comes back once the bot has better behaviour to offer it. Until
   then the work is code-only (no JEV, no API key) in the simulator: `jevlab`, the lab method below.
-- **Learning beat v77: 80.6% of the 4,000 test games (2026-12-25; b2k 80.0%, c2k 81.3%)**, v77 62.8%. A network makes every decision
-  outside rounds, v77's round search plays the rounds: `RL_GAIN=1 JEVLAB_RLPOLICY=models/rl/gain/it31.brlw jevlab ... --arm F` (without
-  `RL_GAIN=1` every game errors at once). Trained by self-play (`scripts/rl/train_big.py`, `native/rlcore`, checkpoints in `models/rl/`);
+- **Learning beat v77: 82.5% of the 4,000 test games (2026-12-25; b2k 82.3%, c2k 82.8%)**, v77 62.8%. A network makes every decision
+  outside rounds, v77's round search plays the rounds: `RL_GAIN=1 JEVLAB_RLPOLICY=models/rl/step/rl-step-it9.brlw jevlab ... --arm F` (without
+  `RL_GAIN=1` every game errors at once). Trained by self-play (`scripts/rl/train_step.py`, before it `train_big.py`; `native/rlcore`, weights in `models/rl/`);
   what made it work: a critic that generalises (`rl-judge`, 69.9%), then inputs that say how much each joker or planet raises the build's
-  typical best hand (`rl-gain`, `gain.rs`). Before building an input, test it on recorded games with `scripts/rl/score_test.py` (it told the
+  typical best hand (`rl-gain`, `gain.rs`, 80.6%), then learning from the final results instead of the critic's opinion (`rl-step`: lambda 0.95,
+  6,400 games per full-batch step; PPO at lambda 0.2 had stopped because the critic no longer pointed to more wins, `dir_test.py`). Before building an input, test it on recorded games with `scripts/rl/score_test.py` (it told the
   idea that worked from the one that did not; `off_test.py`'s estimate did not). The goal now is to push it further;
   the lab log's last RL entries and "Open ideas" hold every result and what is left. Re-valuing the options v77 already
   considers has been neutral many times over.

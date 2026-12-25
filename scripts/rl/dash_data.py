@@ -25,13 +25,16 @@ STEPS = [
     ("judge_rs", "Better judge, inside the full bot", "Policy alone", "c2k-judge23-rs", "73,600 games of self-play; with round search, so compare with v77 (full). Over all 4,000 test games: 2,795 wins against 2,511.", "v77"),
     ("gain", "Sees how much each joker helps", "Policy alone", "c2k-gain31-fast", "The network also gets, for every joker and planet card on offer, how much it would raise the best hand. 115,200 more games.", "hybrid"),
     ("gain_rs", "Sees how much each joker helps, inside the full bot", "Policy alone", "c2k-gain31-rs", "The same network with round search, so compare with v77 (full). Over all 4,000 test games: 3,225 wins against v77's 2,511.", "v77"),
+    ("step_rs", "Learns from who won, not from the judge, inside the full bot", "Policy alone", "c2k-step9-rs", "The same network trained further in few, big steps that follow the final results of 6,400 games each. Over all 4,000 test games: 3,301 wins against 3,225 before.", "v77"),
 ]
 CURVES = [("rl-judge", "With the better judge", 0), ("rl-gain", "Seeing what jokers add", 73600 + 16000)]  # run, label, games it starts from
 LEARNED = [  # version, what it is, {seed set: lab run}
     ("v77+RL", "The learned network makes the shop decisions, v77 plays the rounds", {"fresh 2000": "b2k-judge23-rs", "fresh 2000 (2nd)": "c2k-judge23-rs"}),
     ("v77+RL2", "The network also sees how much each joker and planet card raises its best hand", {"fresh 2000": "b2k-gain31-rs", "fresh 2000 (2nd)": "c2k-gain31-rs"}),
+    ("v77+RL3", "The same network, trained further on who won each game instead of the judge's opinion", {"fresh 2000": "b2k-step9-rs", "fresh 2000 (2nd)": "c2k-step9-rs"}),
 ]
-RUNS = [("rl-cool", 6, "Old judge", 0), ("rl-judge", 0, "New judge", 0), ("rl-gain", 0, "New judge, sees what jokers add", 24)]  # run, rows to skip, label, iterations before it
+RUNS = [("rl-cool", 6, "Old judge", 0), ("rl-judge", 0, "New judge", 0), ("rl-gain", 0, "New judge, sees what jokers add", 24),
+        ("rl-step", 0, "Learns from who won", 56)]  # run, rows to skip, label, iterations before it
 D3 = dict(iteration=24, run="d3", step_size="New judge, sees what jokers add", phase="warmup", games=16000, sampled_wins=10295, sampled_win_rate=0.6434, se=0.0038, mean_ante=7.145)  # off_gen.py d3
 
 
@@ -65,9 +68,9 @@ def main(out):
     early = [D3]
     for run, skip, label, before in RUNS:
         for it, r in enumerate(rows_of(os.path.join(PPO, run, "curve.jsonl"))[skip:]):
-            w, n = r["sampled_win"], r["sampled_games"]
+            w, n, ante = (r["win"], 6400, r["ante"]) if run == "rl-step" else (r["sampled_win"], r["sampled_games"], r["sampled_ante"])
             early.append(dict(iteration=before + it + 1, run=run, step_size=label, phase="warmup" if it + before == 0 else "ppo", games=n, sampled_wins=round(w * n),
-                              sampled_win_rate=round(w, 4), se=round(math.sqrt(w * (1 - w) / n), 4), mean_ante=round(r["sampled_ante"], 3)))
+                              sampled_win_rate=round(w, 4), se=round(math.sqrt(w * (1 - w) / n), 4), mean_ante=round(ante, 3)))
     early.sort(key=lambda r: ([x[2] for x in RUNS].index(r["step_size"]), r["iteration"]))
     lab = json.load(open(os.path.join(OLD, "lab_versions_v77.json")))
     for version, change, sets in LEARNED:

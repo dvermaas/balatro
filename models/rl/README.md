@@ -74,8 +74,15 @@ runs/_rl/bin/jevlab-rl20 --seed-data d1 --lam 0.2 --train heads --lr 0.001`; `--
 
 ## gain (run `rl-gain`: the same, on observations with the scoring gains, `RL_GAIN=1`)
 
-- `it31.brlw` (format 3): 80.6% of the 4,000 test games with v77's round search, 77.6% of 4,000 others with `fast-play`. **The best bot.**
+- `it31.brlw` (format 3): 80.6% of the 4,000 test games with v77's round search, 77.6% of 4,000 others with `fast-play`. The best bot until `step`.
 - `ckpt-it32.pt`: resumes the run (level at ~76% sampled wins since iteration 20). `curve.jsonl`: every iteration.
 
 From `judge/it23` through `add_gain.py` and one update on 16,000 games (`off_apply.py`, `headsp`, lr 4e-4, gain section x25), then
 `train_big.py` with `--lam 0.2 --train headsp --lr 0.0004 --lrn 25`, lr 2e-4 from iteration 16. 137,600 games in all.
+
+## step (run `rl-step`, `scripts/rl/train_step.py`: few big steps along the final results; format 3, `RL_GAIN=1`)
+
+- `rl-step-it9.brlw`: after nine steps of 6,400 games: **82.5% of the 4,000 test games with v77's round search (3,301; it31 3,225), the best bot**; 79.7% of 4,000 others with `fast-play` (it31 77.6%).
+- `mc-s2.brlw`: where the run started: gain/it31 plus one step of KL 0.016 from 76,800 recorded games. `rl-step-curve.jsonl`: every iteration.
+
+Started with: `python scripts/rl/train_step.py rl-step --init runs/_rl/ppo/mc-s2.pt --bin runs/_rl/bin/jevlab-rl21 --seed-sets e4,e3,e2` (the rest are the defaults).
