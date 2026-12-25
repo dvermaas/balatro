@@ -1401,6 +1401,9 @@ What to trust:
   Iterations 12-31: 74.3, 75.0, 75.3, 73.3 (after a KL of 0.07: lr halved to 2e-4 from iteration 16), 73.3, 74.7, 76.4, 74.5, 75.1, 76.1, 76.1,
   77.8, 74.9, 75.2, 76.1, 77.1, 75.5, 76.2, 76.9, 76.1%: level at ~76% since iteration 20. Of its 6,273 losses in 25,600 games: Violet
   Vessel 1,079, The Wall 540, The Needle 450; half of the losing rounds reached 80% of the target.
+- **`rl-gain` iteration 31 at full strength: 1,046 of 1,300 (80.5%) on c2k 0-1299** (it23 902, 228/84, z = +8.2; v77 on 0-899: 718 vs 561,
+  223/66, z = +9.2; `models/rl/gain/it31.brlw`, needs `RL_GAIN=1`). `fast-play` on the 4,000 e16k seeds: 3,102 (77.6%; `g0` 2,745, it23 2,612).
+  Averaging the weights of iterations 20, 25, 30, 31 changes nothing (3,087, 254/269).
 - **Boss-aware gains** (`RL_GAIN=2`, format 4, `gain.rs`): the same measures against the ante's own boss (its target, hands, discards, hand
   size, debuffs, levels, The Eye, The Mouth, The Psychic, Crimson Heart, Chicot), as 5 rows (`boss_power`) and one entry per action
   (`action_gain_boss`, vouchers included). 80 of 80 games identical after conversion, +15% time. Mean cost of the rule in
