@@ -1499,4 +1499,7 @@ What to trust:
 - **No good choice is hiding among those the policy has written off** (`rare_test.py`, d4). 84% of the choices are played at a probability over 0.9, 0.09% at one under 0.01. Of 85 named
   actions with 40+ plays at a probability under 0.1, none did well beyond noise (best: Emperor from a pack, +8.0 points, z = +1.8). It does show the critic wrong about sales: a sure
   joker sale raises its V by 1.6 points while those games end 3.2 points under the V before it (the average choice: about 1.2 under).
+- **Round play is close to its ceiling: +3 points with perfect foresight** (it31 at full strength, c2k 0-449, 352 wins): `rs-oracle` (the bot sees the coming cards, a measurement
+  only) 365 wins (20/7, z = +2.5), +0.104 +- 0.041 ante; the honest deeper search (`rs-depth2=16,rs-depth2-hl=3`) 350 (1/3), twice as slow. The losses that are left
+  come from the shops, whatever share of them ends close to the target.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

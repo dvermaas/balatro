@@ -5,7 +5,8 @@ inputs (the 7,000 old rows of the embedding). The direction is the Adam-like ste
 those advantages, from one half of the games, scaled to a KL of 0.001 a decision, and it is scored on the other half, to first order:
   critic = by the critic's own advantages (what PPO believes)
   won    = by win - V: unbiased whatever V is, so this is what really happens to the win rate (points, +- its error)
-grad_test.py's folds share the critic, so they agree on its mistakes too; this does not. disp: the way a run really moved.
+grad_test.py's folds share the critic, so they agree on its mistakes too; this does not. disp: the way a run really moved. file=NAME:SUM.pt:part:
+a direction from mc_dir.py's other sets (part all: headsp and inputs), scored on all of DIR.
 The per-decision scores go to DIR/cache/dir_*.npy."""
 import os
 import sys
@@ -27,7 +28,8 @@ BS = 4096
 
 def main():
     name, ck = sys.argv[1:3]
-    specs = [q.split(":") for q in sys.argv[3:] if not q.startswith("disp=")]
+    specs = [q.split(":") for q in sys.argv[3:] if not q.startswith(("disp=", "file="))]
+    files = [q[5:].split(":") for q in sys.argv[3:] if q.startswith("file=")]
     disp = [q[5:].split(":") for q in sys.argv[3:] if q.startswith("disp=")]
     t0 = time.time()
     ds = O.load(name)
@@ -145,24 +147,36 @@ def main():
                 x[tuple(slice(0, w) for w in y.shape)] = y
             d.append(x)
         judge("disp-" + nm, [(None, d)], adv["deep", "0.2"])
+
+    def direction(gs, sqs, part):
+        d = []
+        for (k, p), g_, s_ in zip(ps, gs, sqs):
+            x = g_ / torch.sqrt(s_ + 1e-12)
+            x[s_ == 0] = 0
+            if k == "flat.emb.weight":
+                keep = torch.zeros(p.shape[0], 1)
+                if part != "headsp":
+                    keep[:7000] = 1
+                if part != "inputs":
+                    keep[7000:7006] = 1
+                x = x * keep
+            elif part == "inputs" or k.startswith("GU2"):
+                x = torch.zeros_like(p)
+            elif k.startswith("GU."):
+                x = x * 25
+            d.append(x)
+        return d
+
+    for nm, f, part in files:  # mc_dir.py's sums over other sets
+        q = torch.load(f, weights_only=False)
+        gs, sqs = ([torch.zeros_like(p) for p in P] for _ in (0, 1))
+        for (k, _), a_, b_ in zip(ps, gs, sqs):
+            if k in q["g"]:
+                at = tuple(slice(0, w) for w in q["g"][k].shape)
+                a_[at], b_[at] = q["g"][k], q["sq"][k]
+        judge(f"{nm}:{part}", [(None, direction(gs, sqs, part))], adv["deep", "0.2"])
     for cr, lam, part in specs:
-        ds_ = []
-        for h in (0, 1):
-            d = []
-            for z, (k, p) in enumerate(ps):
-                x = g[cr, lam][h][z] / torch.sqrt(sq[cr, lam][h][z] + 1e-12)
-                x[sq[cr, lam][h][z] == 0] = 0
-                if k == "flat.emb.weight":
-                    keep = torch.zeros(p.shape[0], 1)
-                    keep[slice(0, 7000) if part == "inputs" else slice(7000, 7006)] = 1
-                    x = x * keep
-                elif part == "inputs" or k.startswith("GU2"):
-                    x = torch.zeros_like(p)
-                elif k.startswith("GU."):
-                    x = x * 25
-                d.append(x)
-            ds_.append((h, d))
-        judge(f"{cr}:{lam}:{part}", ds_, adv[cr, lam])
+        judge(f"{cr}:{lam}:{part}", [(h, direction(g[cr, lam][h], sq[cr, lam][h], part)) for h in (0, 1)], adv[cr, lam])
 
 
 if __name__ == "__main__":
