@@ -55,9 +55,13 @@ BK = {"money": (["<5", "5-9", "10-14", "15-19", "20-24", "25-34", "35-59", "60+"
       "jokers": ([str(i) for i in range(7)], lambda st: np.clip(np.rint(st["jokers_held_div5"] * 5), 0, 6).astype(int)),
       "free": (["0", "1", "2", "3+"], lambda st: np.clip(np.rint(st["joker_free_div5"] * 5), 0, 3).astype(int)),
       "rerolls": (["0", "1", "2", "3-4", "5+"], lambda st: np.searchsorted([1, 2, 3, 5], np.rint(st["shop_rerolls_div5"] * 5), side="right"))}
+GB = [b for b in ("action_gain", "action_gain_boss", *[q for q in blk if q.startswith("x_")]) if b in blk]  # blocks with one entry per action
+GL = [f"{b} | {f[0]} | antes {t}" for b in GB for t in ("1-3", "4-6", "7-8") for f in fams]
+if "--gains" in sys.argv:
+    BK = {}
 CF = ["d_interest", "cost/10", "below $0-4 after", "breaks a $5 step", "d_interest x antes 1-3", "d_interest x antes 6-8"]
-acc = {a: {"id": np.zeros((ng, nA), np.float32), **{k: np.zeros((ng, nF * len(b[0])), np.float32) for k, b in BK.items()}, "cost": np.zeros((ng, len(CF)), np.float32)} for a in adv}
-fis = {"id": np.zeros(nA), **{k: np.zeros(nF * len(b[0])) for k, b in BK.items()}, "cost": np.zeros(len(CF))}
+acc = {a: {"id": np.zeros((ng, nA), np.float32), **{k: np.zeros((ng, nF * len(b[0])), np.float32) for k, b in BK.items()}, "cost": np.zeros((ng, len(CF)), np.float32), "gain": np.zeros((ng, len(GL)), np.float32)} for a in adv}
+fis = {"id": np.zeros(nA), **{k: np.zeros(nF * len(b[0])) for k, b in BK.items()}, "cost": np.zeros(len(CF)), "gain": np.zeros(len(GL))}
 cnt = {"id": np.zeros(nA), **{k: np.zeros(nF * len(b[0])) for k, b in BK.items()}}
 FM = torch.zeros(nA, nF)
 FM[torch.arange(nA), torch.from_numpy(fam_of)] = 1
@@ -112,6 +116,16 @@ with torch.no_grad():
             fis["cost"][q] += ((p * x * x).sum(1) - e * e).sum()
             for w in adv:
                 np.add.at(acc[w]["cost"][:, q], gm, sco * adv[w][i:i + 4096])
+        third = np.searchsorted([4, 7], st["ante"], side="right")
+        for q, bn in enumerate(GB):
+            x = dense(blk[bn]["offset"], nA)
+            e, e2, f1 = (p * x) @ FM.numpy(), (p * x * x) @ FM.numpy(), (one * x) @ FM.numpy()
+            for j in range(nF):
+                if e2[:, j].any():
+                    u = (q * 3 + third) * nF + j
+                    np.add.at(fis["gain"], u, e2[:, j] - e[:, j] ** 2)
+                    for w in adv:
+                        np.add.at(acc[w]["gain"], (gm, u), (f1[:, j] - e[:, j]) * adv[w][i:i + 4096])
         fis["id"] += (p * (1 - p)).sum(0)
         cnt["id"] += one.sum(0)
         gs = np.flatnonzero(np.r_[True, gm[1:] != gm[:-1]])
@@ -143,10 +157,18 @@ def table(title, key, labels, top):
     for j in np.argsort(-s)[:top]:
         if s[j] > 0:
             f = fis[key][j] / ng
-            print(f"{labels[j][:46]:46s} {int(cnt[key][j]) if key in cnt else 0:8d} {out[0][1][j]:+6.1f} {out[1][1][j]:+6.1f} {out[0][0][j] / f:+8.2f} {out[1][0][j] / f:+8.2f} {out[0][2][j]:7.2f} {out[1][2][j]:7.2f}")
+            print(f"{labels[j][:46]:46s} {int(cnt[key][j]) if key in cnt else 0:8d} {out[0][1][j]:+6.1f} {out[1][1][j]:+6.1f} {out[0][0][j] / f:+8.2f} {out[1][0][j] / f:+8.2f} {out[0][2][j]:7.3f} {out[1][2][j]:7.3f}")
 
 
 print(f"{ng} games, won {ds['game_won'].mean():.4f}")
+table("scoring numbers of an action", "gain", GL, 30)
+for w in adv:
+    for q, bn in enumerate(GB):
+        k = slice(q * 3 * nF, (q + 1) * 3 * nF)
+        g, f = acc[w]["gain"][:, k].mean(0), fis["gain"][k] / ng
+        se = acc[w]["gain"][:, k].std(0) / ng ** 0.5
+        ok = f > 0.02
+        print(f"{bn} ({w}): best small steps together worth {100 * np.sum((g[ok] ** 2 - se[ok] ** 2) / (2 * f[ok])):+.3f} points (noise removed), at KL {np.sum(g[ok] ** 2 / (2 * f[ok]) ):.4f} a game")
 table("money features of an action", "cost", CF, 9)
 for q, (lab, _) in BK.items():
     table(f"action type by {q}", q, [f"{f[0]} | {q} {x}" for x in lab for f in fams], 14)
