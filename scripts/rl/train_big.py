@@ -6,7 +6,7 @@
 Each iteration: play --games fresh games with the sampled policy; advantages by GAE(--lam) from the critic of the games
 BEFORE these; the PPO update; then a new critic, fitted from scratch on the last --buffer games. --init: any run's ckpt.pt
 (its actor, logits times --scale); --seed-data: an off_gen.py set played by exactly that policy, for the first critic.
---td L (0.9): two critics, one per half of the games, fitted to lambda-returns that take their values from the OTHER half's last critic;
+--td L (0.9): two critics, one per half of the games, fitted to lambda-returns that take their values from a critic of the OTHER half fitted to the results;
 their mean judges the new games. On single actions it agrees with an independent critic at 0.36-0.45 where one critic fitted to the
 results has 0.22-0.32 (swaps, items, packs, rerolls; critic_test.py).
 Everything is in runs/_rl/ppo/NAME (ckpt.pt, curve.jsonl, weights/, buffer/); a killed iteration is replayed."""
@@ -174,7 +174,8 @@ def main():
 
     def fit_critic():
         if c.td:
-            return Pair.fit(critic, d, dim, c.buffer, c.td, c.critic_ep, ck["iter"])
+            real = Pair.fit(None, d, dim, c.buffer, c.td, c.critic_ep, ck["iter"])  # to the results, every time: values from the last
+            return Pair.fit(real, d, dim, c.buffer, c.td, c.critic_ep, ck["iter"])  # iteration's critics would pass their errors on
         ps_ = parts_of(d, c.seed_data, c.buffer)
         return C.fit(ps_, dim, ep=c.critic_ep, seed=ck["iter"]) if ps_ else None
 
@@ -198,7 +199,6 @@ def main():
                            obs_indptr=np.asarray(ds["obs_indptr"][lo:hi + 1]) - o0, obs_indices=ds["obs_indices"][o0:o1], obs_values=ds["obs_values"][o0:o1])
                 save_part(os.path.join(d, "buffer", f"s{k}"), sub, np.flatnonzero(sub["action"] != R.UNEXPRESSIBLE), c.games, dim)
             del ds
-            critic = fit_critic()  # to the results first, then to lambda-returns
             critic = fit_critic()
     elif ck["critic"]:
         critic = C.SparseCritic(**ck["critic"]["cfg"])

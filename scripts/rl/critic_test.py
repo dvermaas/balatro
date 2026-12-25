@@ -116,6 +116,21 @@ for v in sys.argv[2:] or ["n3200", "n12800", "ens4", "drop", "td.95", "td.8", "t
         score(v, C.predict(fit(tr, y), ds, ev), t0)
         DROP = False
         continue
+    if v.startswith("iter"):  # iter.9x4: pair, refitted again and again to targets from its own last fit, as a training run does
+        lam, k_ = v[4:].split("x")
+        Vt = np.load("/home/user/balatro/runs/_rl/off/d4/cache/v1_ct.npy")
+        par = gm[tr] % 2
+        for i in range(int(k_)):
+            y = lam_targets(float(lam), Vt)
+            ms = [fit(tr[par == k], y[par == k], seed=10 * i + k) for k in (0, 1)]
+            P = (C.predict(ms[0], ds, ev) + C.predict(ms[1], ds, ev)) / 2
+            w = won - won.mean()
+            x = P[:, 0] - P[:, 0].mean()
+            score(f"{v} fit {i + 1} sd {P[:, 0].std():.3f} slope {(w * x).sum() / (x * x).sum():.2f}", P, t0)
+            Vt = np.zeros_like(Vt)
+            for k in (0, 1):
+                Vt[par == k] = C.predict(ms[1 - k], ds, tr[par == k])
+        continue
     if v.startswith("pair"):  # train_big.py's: one critic per half of the games, each half's targets from the other's critic
         y = lam_targets(float(v[4:]), np.load("/home/user/balatro/runs/_rl/off/d4/cache/v1_ct.npy"))
         P = [C.predict(fit(tr[gm[tr] % 2 == k], y[gm[tr] % 2 == k], seed=k), ds, ev) for k in (0, 1)]
