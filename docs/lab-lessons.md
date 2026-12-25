@@ -1428,4 +1428,6 @@ What to trust:
   the plain win; on d4 every gain, the boss's included, is within noise (win: |z| < 1.2). Iteration 31 has no simple habit left to fix: buying,
   selling, rerolling, skipping or saving more or less, by money, ante, blind or jokers held, is worth under 0.01 points each. It enters the boss
   of antes 4-8 with $50-64 unspent (lost games: $29-41), but rerolling more at the margin does not win more.
+  Forced rerolls (`JEVLAB_RLREROLL`, 4,000 e4k games, `fast-play`) agree: down to $25 3,022 wins against 3,102 (314/394, z = -3.0; 13 forced
+  rerolls a game, 4.5 purchases from them), down to $40 3,095 (265/272). The unspent money is not a leak.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
