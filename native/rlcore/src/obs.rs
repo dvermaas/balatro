@@ -98,12 +98,26 @@ static LAYOUT: OnceLock<Layout> = OnceLock::new();
 /// `RL_GAIN=1`: two more blocks at the end, `power` (the build's typical best play against the blinds ahead) and
 /// `action_gain` (by vocabulary id: what each joker or planet action does to it). rlcore cannot score hands, so the
 /// numbers come from `EXTRA`, set by the caller (jevbot::gain). The other entries keep their places.
+/// `RL_GAIN=2`: two more after those, `boss_power` and `action_gain_boss`: the same against the ante's own boss, its rule,
+/// target and hand count included.
+pub fn gain_level() -> u8 {
+    static ON: OnceLock<u8> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("RL_GAIN").ok().and_then(|v| v.parse().ok()).unwrap_or(0))
+}
 pub fn gain_on() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("RL_GAIN").is_ok_and(|v| v == "1"))
+    gain_level() >= 1
 }
 pub const POWER_ROWS: &[&str] = &["log_mean_div5", "log_p25_div5", "margin_next", "margin_boss", "margin_next_ante_boss", "margin_ante8_boss"];
-pub type ExtraFn = fn(&GameState) -> (Vec<f32>, Vec<(usize, f32)>);
+pub const BOSS_ROWS: &[&str] = &["boss_margin", "boss_cost", "next_margin", "boss_hands_div5", "boss_discards_div5"];
+/// The rows of `power` and `boss_power`, and the entries of `action_gain` and `action_gain_boss` by vocabulary id.
+#[derive(Clone, Default)]
+pub struct Extra {
+    pub power: Vec<f32>,
+    pub gains: Vec<(usize, f32)>,
+    pub boss: Vec<f32>,
+    pub boss_gains: Vec<(usize, f32)>,
+}
+pub type ExtraFn = fn(&GameState) -> Extra;
 pub static EXTRA: OnceLock<ExtraFn> = OnceLock::new();
 type Sparse = (Vec<u16>, Vec<f32>);
 thread_local! {
@@ -173,6 +187,10 @@ fn build_layout() -> Layout {
     if gain_on() {
         spec.push(("power", s(POWER_ROWS), s(&["v"])));
         spec.push(("action_gain", (0..crate::vocab::n_actions()).map(|i| format!("a{i}")).collect(), s(&["v"])));
+    }
+    if gain_level() >= 2 {
+        spec.push(("boss_power", s(BOSS_ROWS), s(&["v"])));
+        spec.push(("action_gain_boss", (0..crate::vocab::n_actions()).map(|i| format!("a{i}")).collect(), s(&["v"])));
     }
     let mut blocks = Vec::new();
     let mut off = 0;
@@ -309,14 +327,20 @@ impl Encoder {
     fn extend(g: &GameState, idx: &mut Vec<u16>, val: &mut Vec<f32>) {
         let hit = LAST.with(|c| c.borrow().as_ref().filter(|(k, _)| k.0 == *idx && k.1 == *val).map(|(_, x)| x.clone()));
         let (xi, xv) = hit.unwrap_or_else(|| {
-            let (power, gains) = EXTRA.get().expect("RL_GAIN needs obs::EXTRA")(g);
-            let (po, ao) = (layout().block("power").offset, layout().block("action_gain").offset);
+            let e = EXTRA.get().expect("RL_GAIN needs obs::EXTRA")(g);
             let mut x: Sparse = (Vec::new(), Vec::new());
-            for (i, v) in power.iter().enumerate().map(|(i, v)| (po + i, *v)).chain(gains.iter().map(|(a, v)| (ao + a, *v))) {
-                if v != 0.0 {
-                    x.0.push(i as u16);
-                    x.1.push(v);
+            let mut put = |rows: &str, r: &[f32], acts: &str, a: &[(usize, f32)]| {
+                let (ro, ao) = (layout().block(rows).offset, layout().block(acts).offset);
+                for (i, v) in r.iter().enumerate().map(|(i, v)| (ro + i, *v)).chain(a.iter().map(|(a, v)| (ao + a, *v))) {
+                    if v != 0.0 {
+                        x.0.push(i as u16);
+                        x.1.push(v);
+                    }
                 }
+            };
+            put("power", &e.power, "action_gain", &e.gains);
+            if gain_level() >= 2 {
+                put("boss_power", &e.boss, "action_gain_boss", &e.boss_gains);
             }
             LAST.with(|c| *c.borrow_mut() = Some(((idx.clone(), val.clone()), x.clone())));
             x

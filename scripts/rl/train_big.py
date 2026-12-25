@@ -90,7 +90,7 @@ def main():
     actor = N.net_from_state(ck["actor"])
     ps = N.trainable(actor, c.train)
     if hasattr(actor, "GU"):
-        os.environ["RL_GAIN"] = "1"  # the games' observations carry the scoring gains
+        os.environ["RL_GAIN"] = "2" if hasattr(actor, "GU2") else "1"  # the games' observations carry the scoring gains
     opt = torch.optim.Adam(N.param_groups(ps, c.lr, c.lrn), lr=c.lr)
     if ck["opt_a"] and ck.get("trained") == c.train:
         lrs = [g["lr"] for g in opt.param_groups]

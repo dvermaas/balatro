@@ -10,8 +10,8 @@ import train_rl as T  # noqa: E402
 name, w, temp, binp, chunks, games = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4], int(sys.argv[5]), int(sys.argv[6])
 a = types.SimpleNamespace(bin=os.path.abspath(binp), exp="fast-play", order="dagger", jobs=4, antes=None, advise=None)
 d = os.path.join(T.ROOT, "runs/_rl/off", name)
-if open(w, "rb").read(8)[4] == 3:  # a network with the scoring-gain inputs
-    os.environ["RL_GAIN"] = "1"
+if open(w, "rb").read(8)[4] > 2:  # a network with the scoring-gain inputs
+    os.environ["RL_GAIN"] = str(open(w, "rb").read(8)[4] - 2)
 os.makedirs(os.path.join(d, "lab"), exist_ok=True)
 res = T.reserved_seeds()
 for k in range(chunks):

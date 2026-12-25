@@ -40,6 +40,8 @@
 //! u32 gain_off  u32 n_fam  (u32 start  u32 len)[n_fam]   f32 Wg[n_fam][hidden_{L-1}]  f32 bg[n_fam]
 //! ```
 //!
+//! Format 4 (`RL_GAIN=2`): format 3, then a second gain section of the same shape, on `action_gain_boss`.
+//!
 //! Every hidden layer is followed by ReLU. Loading refuses a file whose schema hash, obs_dim or n_actions differ
 //! from this build's rlcore schema.
 
@@ -49,6 +51,7 @@ pub const MAGIC: &[u8; 4] = b"BRLW";
 pub const FORMAT: u32 = 1;
 pub const FORMAT_ITEM: u32 = 2;
 pub const FORMAT_GAIN: u32 = 3;
+pub const FORMAT_GAIN2: u32 = 4;
 
 pub struct Net {
     pub obs_dim: usize,
@@ -63,12 +66,13 @@ pub struct Net {
     wv: Vec<f32>,
     bv: Vec<f32>,
     item: Option<Item>,
-    gain: Option<Gain>,
+    gain: Vec<Gain>,
 }
 
 /// The format-3 gain section (see the module docs).
 struct Gain {
     off: usize,
+    n_actions: usize,
     fams: Vec<(usize, usize)>,
     w: Vec<f32>,
     b: Vec<f32>,
@@ -82,6 +86,9 @@ impl Gain {
         let mut coef: Vec<Option<f32>> = vec![None; self.fams.len()];
         for (&i, &v) in idx[first..].iter().zip(&val[first..]) {
             let a = i as usize - self.off;
+            if a >= self.n_actions {
+                break;
+            }
             let Ok(k) = legal.binary_search(&(a as u16)) else { continue };
             let Some(f) = self.fams.iter().position(|&(s, len)| a >= s && a < s + len) else { continue };
             let c = *coef[f].get_or_insert_with(|| self.b[f] + dot(&self.w[f * n..(f + 1) * n], &t.0));
@@ -148,8 +155,8 @@ impl Net {
         }
         let mut p = 4;
         let fmt = rd_u32(b, &mut p)?;
-        if ![FORMAT, FORMAT_ITEM, FORMAT_GAIN].contains(&fmt) {
-            return Err(format!("weight format {fmt}, expected {FORMAT}, {FORMAT_ITEM} or {FORMAT_GAIN}"));
+        if !(FORMAT..=FORMAT_GAIN2).contains(&fmt) {
+            return Err(format!("weight format {fmt}, expected {FORMAT} to {FORMAT_GAIN2}"));
         }
         let hash = u64::from_le_bytes(b.get(p..p + 8).ok_or("truncated")?.try_into().unwrap());
         p += 8;
@@ -181,17 +188,16 @@ impl Net {
         let wv = rd_f32s(b, &mut p, n_value * h)?;
         let bv = rd_f32s(b, &mut p, n_value)?;
         let item = if fmt != FORMAT { Some(Item::read(b, &mut p, h, n_actions, obs_dim)?) } else { None };
-        let gain = if fmt == FORMAT_GAIN {
+        let mut gain = Vec::new();
+        for _ in FORMAT_ITEM..fmt {
             let off = rd_u32(b, &mut p)? as usize;
             let nf = rd_u32(b, &mut p)? as usize;
             let fams = (0..nf).map(|_| Ok((rd_u32(b, &mut p)? as usize, rd_u32(b, &mut p)? as usize))).collect::<Result<Vec<_>, String>>()?;
-            if off + n_actions != obs_dim || fams.iter().any(|&(s, l)| s + l > n_actions) {
+            if off + n_actions > obs_dim || fams.iter().any(|&(s, l)| s + l > n_actions) {
                 return Err("bad gain section in weight file".into());
             }
-            Some(Gain { off, fams, w: rd_f32s(b, &mut p, nf * h)?, b: rd_f32s(b, &mut p, nf)? })
-        } else {
-            None
-        };
+            gain.push(Gain { off, n_actions, fams, w: rd_f32s(b, &mut p, nf * h)?, b: rd_f32s(b, &mut p, nf)? });
+        }
         if p != b.len() {
             return Err(format!("{} trailing bytes in weight file", b.len() - p));
         }
@@ -252,7 +258,7 @@ impl Net {
             }
         };
         let mut logits = logits;
-        if let Some(gn) = &self.gain {
+        for gn in &self.gain {
             gn.add(&t, idx, val, legal, &mut logits);
         }
         if let Some((id, b)) = bias {
@@ -309,7 +315,7 @@ impl Net {
                 all[a as usize] = x;
             }
         }
-        if let Some(gn) = &self.gain {
+        for gn in &self.gain {
             let mut l: Vec<f32> = legal.iter().map(|&a| all[a as usize]).collect();
             gn.add(&t, idx, val, legal, &mut l);
             for (&a, x) in legal.iter().zip(l) {
