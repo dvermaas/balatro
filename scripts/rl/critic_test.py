@@ -116,6 +116,11 @@ for v in sys.argv[2:] or ["n3200", "n12800", "ens4", "drop", "td.95", "td.8", "t
         score(v, C.predict(fit(tr, y), ds, ev), t0)
         DROP = False
         continue
+    if v.startswith("pair"):  # train_big.py's: one critic per half of the games, each half's targets from the other's critic
+        y = lam_targets(float(v[4:]), np.load("/home/user/balatro/runs/_rl/off/d4/cache/v1_ct.npy"))
+        P = [C.predict(fit(tr[gm[tr] % 2 == k], y[gm[tr] % 2 == k], seed=k), ds, ev) for k in (0, 1)]
+        score(v, (P[0] + P[1]) / 2, t0)
+        continue
     if v.startswith("td"):
         lam = float(v[2:].split("-")[0])
         vp = "/home/user/balatro/runs/_rl/off/d4/cache/v1_ct.npy"

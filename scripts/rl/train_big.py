@@ -6,6 +6,8 @@
 Each iteration: play --games fresh games with the sampled policy; advantages by GAE(--lam) from the critic of the games
 BEFORE these; the PPO update; then a new critic, fitted from scratch on the last --buffer games. --init: any run's ckpt.pt
 (its actor, logits times --scale); --seed-data: an off_gen.py set played by exactly that policy, for the first critic.
+--td L (0.9): two critics, one per half of the games, fitted to lambda-returns that take their values from the OTHER half's last critic;
+their mean judges the new games. Twice the agreement on single actions of one critic fitted to the results (critic_test.py).
 Everything is in runs/_rl/ppo/NAME (ckpt.pt, curve.jsonl, weights/, buffer/); a killed iteration is replayed."""
 import argparse
 import json
@@ -25,7 +27,7 @@ import off_test as O  # noqa: E402
 import read_rlb as R  # noqa: E402
 import train_rl as T  # noqa: E402
 
-SET = dict(games=3200, lam=0.5, lr=3e-4, epochs=1, bs=4096, clip=0.2, ent=0.0, train="all", lrn=1.0, buffer=16000, critic_ep=2, eval_every=5, eval_n=300)
+SET = dict(games=3200, lam=0.5, lr=3e-4, epochs=1, bs=4096, clip=0.2, ent=0.0, train="all", lrn=1.0, td=0.0, buffer=16000, critic_ep=2, eval_every=5, eval_n=300)
 
 
 def targets(ds, rows):
@@ -51,6 +53,70 @@ def parts_of(d, seed_data, limit):
         rows = np.nonzero((ds["action"] != R.UNEXPRESSIBLE) & (ds["game"] < limit - n))[0]
         out.append((ds, rows, targets(ds, rows)))
     return out
+
+
+def lam_returns(game, r, v, lam):
+    """Per row: r + (1 - lam) v(next) + lam (its lambda-return), every game stepped back from its end at once."""
+    last = np.flatnonzero(np.r_[game[1:] != game[:-1], True])
+    n = np.diff(np.r_[-1, last])
+    y = np.array(r, np.float32)
+    for k in range(1, int(n.max())):
+        i = last[n > k] - k
+        y[i] = r[i] + (1 - lam) * v[i + 1] + lam * y[i + 1]
+    return y
+
+
+def save_part(b, ds, rows, games, dim):
+    """One batch of games for the critics: b/{obs_*, rows, y (win, progress to come), r (their rewards), game}."""
+    os.makedirs(b, exist_ok=True)
+    idx, val, ptr = ds["obs_indices"], ds["obs_values"], np.asarray(ds["obs_indptr"])
+    if ds["obs_dim"] > dim:  # logged with more inputs than this network reads: they come last
+        keep = np.asarray(idx) < dim
+        ptr = np.r_[0, np.cumsum(keep)][ptr]
+        idx, val = np.asarray(idx)[keep], np.asarray(val)[keep]
+    rw = O.returns(ds, rows, "win")[0]
+    r = np.stack([rw, O.returns(ds, rows, "mix")[0] - rw], 1)
+    for q, x in dict(obs_indptr=ptr, obs_indices=np.asarray(idx).astype(np.uint16), obs_values=np.asarray(val), y=targets(ds, rows), rows=rows, r=r, game=ds["game"][rows]).items():
+        np.save(os.path.join(b, q + ".npy"), x)
+    open(os.path.join(b, "games"), "w").write(str(games))
+
+
+class Pair:
+    """The two critics of --td; critic k learns from the games with an id of parity k."""
+
+    def __init__(self, ms):
+        self.ms = ms
+
+    def predict(self, ds, rows):
+        return (C.predict(self.ms[0], ds, rows) + C.predict(self.ms[1], ds, rows)) / 2
+
+    @staticmethod
+    def parts(d, limit):
+        bd, out, n = os.path.join(d, "buffer"), [], 0
+        for k in sorted(os.listdir(bd), key=lambda x: (x.isdigit(), int(x.lstrip("s"))), reverse=True):  # newest first, seed data (s0, s1) last
+            q = os.path.join(bd, k)
+            if n >= limit:
+                shutil.rmtree(q)
+                continue
+            ds = {x: np.load(os.path.join(q, x + ".npy"), mmap_mode="r") for x in ("obs_indices", "obs_values")}
+            ds["obs_indptr"] = np.load(os.path.join(q, "obs_indptr.npy"))
+            out.append((ds, *(np.load(os.path.join(q, x + ".npy")) for x in ("rows", "y", "r", "game"))))
+            n += int(open(os.path.join(q, "games")).read())
+        return out
+
+    @staticmethod
+    def fit(old, d, dim, limit, lam, ep, seed):
+        P, sets = Pair.parts(d, limit), ([], [])
+        for ds, rows, y, r, game in P:
+            par = game % 2
+            if old:
+                v = np.zeros((len(rows), 2), np.float32)
+                for k in (0, 1):
+                    v[par == k] = C.predict(old.ms[1 - k], ds, rows[par == k])
+                y = lam_returns(game, r, v, lam)
+            for k in (0, 1):
+                sets[k].append((ds, rows[par == k], y[par == k]))
+        return Pair([C.fit(sets[k], dim, ep=ep, seed=2 * seed + k) for k in (0, 1)])
 
 
 def main():
@@ -106,11 +172,34 @@ def main():
             schema_hash = int.from_bytes(f.read(24)[8:16], "little")
 
     def fit_critic():
+        if c.td:
+            return Pair.fit(critic, d, dim, c.buffer, c.td, c.critic_ep, ck["iter"])
         ps_ = parts_of(d, c.seed_data, c.buffer)
         return C.fit(ps_, dim, ep=c.critic_ep, seed=ck["iter"]) if ps_ else None
 
     critic = None
-    if ck["critic"]:
+    if ck["critic"] and c.td:
+        ms = [C.SparseCritic(**q["cfg"]) for q in ck["critic"]]
+        for q, m in zip(ck["critic"], ms):
+            m.load_state_dict(q["state"])
+        critic = Pair(ms)
+    elif c.td:
+        if c.seed_data:
+            ds = O.load(c.seed_data)
+            ng = len(ds["game_won"])
+            for k in range(ng // c.games):
+                g = (ds["game"] >= k * c.games) & (ds["game"] < (k + 1) * c.games)
+                i = np.flatnonzero(g)
+                lo, hi = i[0], i[-1] + 1
+                o0, o1 = int(ds["obs_indptr"][lo]), int(ds["obs_indptr"][hi])
+                sub = {q: ds[q][lo:hi] for q in ("action", "ante", "blind_index")}
+                sub.update(game=ds["game"][lo:hi] - k * c.games, game_won=ds["game_won"][k * c.games:(k + 1) * c.games], obs_dim=ds["obs_dim"],
+                           obs_indptr=np.asarray(ds["obs_indptr"][lo:hi + 1]) - o0, obs_indices=ds["obs_indices"][o0:o1], obs_values=ds["obs_values"][o0:o1])
+                save_part(os.path.join(d, "buffer", f"s{k}"), sub, np.flatnonzero(sub["action"] != R.UNEXPRESSIBLE), c.games, dim)
+            del ds
+            critic = fit_critic()  # to the results first, then to lambda-returns
+            critic = fit_critic()
+    elif ck["critic"]:
         critic = C.SparseCritic(**ck["critic"]["cfg"])
         critic.load_state_dict(ck["critic"]["state"])
     else:
@@ -135,7 +224,7 @@ def main():
         y = targets(ds, batch.rows)
         t1 = time.time()
         if critic:
-            v = C.predict(critic, ds, batch.rows)
+            v = critic.predict(ds, batch.rows) if c.td else C.predict(critic, ds, batch.rows)
             r, ret = O.returns(ds, batch.rows, "mix")
             adv = O.gae(ds, batch.rows, r, v.sum(1), c.lam)
             old, _ = batch.forward(actor, batch.rows)
@@ -145,10 +234,13 @@ def main():
             row["kl"] = float((old - new).mean())
         t2 = time.time()
         b = os.path.join(d, "buffer", str(it))
-        os.makedirs(b, exist_ok=True)
-        for q, x in dict(obs_indptr=ds["obs_indptr"], obs_indices=ds["obs_indices"].astype(np.uint16), obs_values=ds["obs_values"], y=y, rows=batch.rows).items():
-            np.save(os.path.join(b, q + ".npy"), x)
-        open(os.path.join(b, "games"), "w").write(str(gs["games"]))
+        if c.td:
+            save_part(b, ds, batch.rows, gs["games"], dim)
+        else:
+            os.makedirs(b, exist_ok=True)
+            for q, x in dict(obs_indptr=ds["obs_indptr"], obs_indices=ds["obs_indices"].astype(np.uint16), obs_values=ds["obs_values"], y=y, rows=batch.rows).items():
+                np.save(os.path.join(b, q + ".npy"), x)
+            open(os.path.join(b, "games"), "w").write(str(gs["games"]))
         del ds, batch
         ck["iter"] = it + 1
         critic = fit_critic()
@@ -158,7 +250,7 @@ def main():
         old_sd = ck.get("ema") or {k: x.clone() for k, x in new_sd.items()}
         ck["ema"] = {k: old_sd[k] + 0.2 * (x - old_sd[k]) if x.is_floating_point() else x.clone() for k, x in new_sd.items()}
         N.export_weights(N.net_from_state(ck["ema"]), os.path.join(d, "ema.brlw"), schema_hash, dim, actor.flat.pi.weight.shape[0])
-        ck.update(actor=actor.state_dict(), opt_a=opt.state_dict(), trained=c.train, critic=dict(cfg=critic.cfg, state=critic.state_dict()), schema_hash=schema_hash)
+        ck.update(actor=actor.state_dict(), opt_a=opt.state_dict(), trained=c.train, critic=[dict(cfg=m.cfg, state=m.state_dict()) for m in critic.ms] if c.td else dict(cfg=critic.cfg, state=critic.state_dict()), schema_hash=schema_hash)
         T.atomic_torch(ck, cp)
         T.atomic_write(os.path.join(d, "curve.jsonl"), "".join(json.dumps(x) + "\n" for x in ck["curve"]))
         shutil.rmtree(traj, ignore_errors=True)

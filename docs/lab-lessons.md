@@ -1439,4 +1439,17 @@ What to trust:
   result moves 0.17 of what the critic says for a swap (z = +7.4), 0.29 for a buy (+6.6), 0.13 for a pack (+3.9), 0.04 for leaving the shop. (Against its own baseline the
   slope is ~0.6, but noise alone gives 0.5.) PPO at lambda 0.2 learns from exactly these differences: a steadier critic is the next lever
   (`critic_test.py`).
+- **A steadier critic, twice as good at single actions** (`critic_test.py`; trained on 12,800 of d4's games, scored on the other 3,200; agreement of its
+  V(after) - V(before) with that of a critic trained on rl-gain's last 16,000 games / the true effect it shows, in points):
+
+  | critic | swap | buy/sell | item | pack | card | reroll |
+  |---|---|---|---|---|---|---|
+  | 3,200 games | 0.24 / 0.8 | 0.24 / 1.0 | 0.17 / 0.3 | 0.15 / 0.2 | 0.42 / 0.9 | 0.18 / 1.0 |
+  | 12,800 games (rl-gain's kind) | 0.32 / 1.0 | 0.31 / 0.9 | 0.23 / 0.3 | 0.22 / 0.6 | 0.54 / 1.1 | 0.28 / 1.4 |
+  | mean of four | 0.36 / 1.0 | 0.32 / 1.2 | 0.29 / 0.3 | 0.28 / 1.0 | 0.61 / 1.1 | 0.34 / 1.7 |
+  | fitted to lambda-returns (0.95) | 0.38 / 1.3 | 0.38 / 1.2 | 0.33 / 0.5 | 0.31 / 0.9 | 0.66 / 1.4 | 0.41 / 2.4 |
+  | two halves, lambda 0.9, averaged | 0.40 / 1.5 | 0.41 / 1.0 | 0.39 / 0.5 | 0.36 / 1.1 | 0.70 / 1.5 | 0.45 / 2.6 |
+
+  The last one costs what one critic costs, so `train_big.py --td 0.9` uses it: each half's targets take their values from the other half's critic. The critic's
+  explained variance of the win hardly differs between these (0.124-0.130), so that number does not show it. Lambda 0.6-0.9 are level.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
