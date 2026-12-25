@@ -1398,4 +1398,11 @@ What to trust:
   72.2, 73.9, 72.5, 72.5, 72.6, 73.8, 75.2% at iterations 0-11. **Iteration 8 on c2k 0-449, full strength: 328 of 450 (72.9%)**, it23
   302 (68/42, z = +2.5), v77 268 (112/52, z = +4.7); `fast-play` 319, so the round search still adds a little (47/38). Its deaths in antes
   1-4 are 18 (it23 46, v77 22), at ante 8 36 (28, 70): seeing the gains repaired the early game.
+  Iterations 12-31: 74.3, 75.0, 75.3, 73.3 (after a KL of 0.07: lr halved to 2e-4 from iteration 16), 73.3, 74.7, 76.4, 74.5, 75.1, 76.1, 76.1,
+  77.8, 74.9, 75.2, 76.1, 77.1, 75.5, 76.2, 76.9, 76.1%: level at ~76% since iteration 20. Of its 6,273 losses in 25,600 games: Violet
+  Vessel 1,079, The Wall 540, The Needle 450; half of the losing rounds reached 80% of the target.
+- **Boss-aware gains** (`RL_GAIN=2`, format 4, `gain.rs`): the same measures against the ante's own boss (its target, hands, discards, hand
+  size, debuffs, levels, The Eye, The Mouth, The Psychic, Crimson Heart, Chicot), as 5 rows (`boss_power`) and one entry per action
+  (`action_gain_boss`, vouchers included). 80 of 80 games identical after conversion, +15% time. Mean cost of the rule in
+  log10: Needle 0.56, Eye 0.36, Crimson Heart 0.23, Flint 0.14, Mouth 0.13.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

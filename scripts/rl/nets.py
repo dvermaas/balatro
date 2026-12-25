@@ -176,22 +176,25 @@ def trainable(m, which):
     """The parameters a run trains. all; heads: everything but the observation embedding; new: heads and the embedding rows
     of the scoring-gain inputs (a gain network's `power` and `action_gain` entries); item: the joker scorer (and gains);
     old: heads without the gain section; gain: only the gain section; gainnew: the gain section and the new rows; gainp, headsp: the gain section (and heads)
-    with the `power` (and `boss_power`) rows only, which learn at the plain lr."""
+    with the `power` (and `boss_power`) rows only, which learn at the plain lr;
+    headsp1: headsp without the boss section; boss, bossp: only the boss section (and its rows)."""
     out = []
-    parts = dict(heads="hg", new="hgn", old="h", gain="g", gainnew="gn", gainp="gp", headsp="hgp", item="ig", all="ehg")[which]
+    # h heads, g / b the two gain sections, p / q their rows of the embedding, n every new row, e the embedding, i the joker scorer
+    parts = dict(heads="hgb", new="hgbn", old="h", gain="gb", gainnew="gbn", gainp="gbpq", headsp="hgbpq", headsp1="hgp", boss="b", bossp="bq", item="igb",
+                 all="ehgb")[which]
     for k, p in m.named_parameters():
-        kind = "e" if "emb" in k else "g" if k.startswith("GU") else "h"
+        kind = "e" if "emb" in k else "b" if k.startswith("GU2.") else "g" if k.startswith("GU.") else "h"
         on = kind in parts or ("i" in parts and kind != "e" and not k.startswith("flat."))
-        p.is_new = kind == "g"
-        if ("n" in parts or "p" in parts) and k == "flat.emb.weight":
+        p.is_new = kind in "gb"
+        if set(parts) & set("npq") and k == "flat.emb.weight":
             p.is_new = "n" in parts
             keep = torch.zeros(p.shape[0], 1)
+            if "n" in parts:
+                keep[int(m.gain_layout[0]) - N_POWER:] = 1
             if "p" in parts:  # the `power` entries sit right before action_gain, the boss's before action_gain_boss
                 keep[int(m.gain_layout[0]) - N_POWER:int(m.gain_layout[0])] = 1
-                if hasattr(m, "GU2"):
-                    keep[int(m.gain_layout2[0]) - N_BOSS:int(m.gain_layout2[0])] = 1
-            else:
-                keep[int(m.gain_layout[0]) - N_POWER:] = 1
+            if "q" in parts and hasattr(m, "GU2"):
+                keep[int(m.gain_layout2[0]) - N_BOSS:int(m.gain_layout2[0])] = 1
             p.register_hook(lambda g, keep=keep: g * keep)
             on = True
         p.requires_grad_(on)
@@ -258,3 +261,34 @@ def export_weights(model, path, schema_hash, obs_dim, n_actions):
                 f.write(struct.pack(f"<II{len(g) - 1}I", g[0], (len(g) - 1) // 2, *g[1:]))
                 w(f, getattr(model, name).weight)
                 w(f, getattr(model, name).bias)
+
+
+def read_weights(model, path):
+    """The parameters of an exported ItemNet back into `model` (same shapes; the value head and layouts included)."""
+    raw = open(path, "rb").read()
+    f_ = model.flat
+    p = [4 + 20 + 4 + 4 * len(f_.hidden) + 4]
+
+    def r(t):
+        n = t.numel()
+        t.data.copy_(torch.from_numpy(np.frombuffer(raw, "<f4", n, p[0]).copy()).view_as(t))
+        p[0] += 4 * n
+
+    r(f_.emb.weight)
+    r(f_.b0)
+    for l in [*f_.layers, f_.pi, f_.v]:
+        r(l.weight)
+        r(l.bias)
+    p[0] += 4 * 18
+    r(model.E.weight)
+    for lin in (model.fh, model.fs, model.ctx, model.q, model.k, model.score[0], model.score[2], model.score[4]):
+        r(lin.weight)
+        r(lin.bias)
+    r(model.fam_bias)
+    for name in GAIN_SECTIONS:
+        if hasattr(model, name):
+            p[0] += 4 * (1 + len(getattr(model, "gain_layout" + name[2:])))
+            r(getattr(model, name).weight)
+            r(getattr(model, name).bias)
+    assert p[0] == len(raw), "not this shape"
+    return model
