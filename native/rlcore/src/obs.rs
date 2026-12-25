@@ -116,7 +116,11 @@ pub struct Extra {
     pub gains: Vec<(usize, f32)>,
     pub boss: Vec<f32>,
     pub boss_gains: Vec<(usize, f32)>,
+    /// per block of `PROBES`
+    pub probes: Vec<Vec<(usize, f32)>>,
 }
+/// `RL_GAIN=3`: candidate per-action inputs, logged to be tested (jevbot::probe); no weight format reads them.
+pub const PROBES: &[&str] = &["x_many", "x_p25", "x_hinge_boss", "x_hinge_8", "x_pwin", "x_draw", "x_grow", "x_use", "x_card"];
 pub type ExtraFn = fn(&GameState) -> Extra;
 pub static EXTRA: OnceLock<ExtraFn> = OnceLock::new();
 type Sparse = (Vec<u16>, Vec<f32>);
@@ -191,6 +195,11 @@ fn build_layout() -> Layout {
     if gain_level() >= 2 {
         spec.push(("boss_power", s(BOSS_ROWS), s(&["v"])));
         spec.push(("action_gain_boss", (0..crate::vocab::n_actions()).map(|i| format!("a{i}")).collect(), s(&["v"])));
+    }
+    if gain_level() >= 3 {
+        for n in PROBES {
+            spec.push((n, (0..crate::vocab::n_actions()).map(|i| format!("a{i}")).collect(), s(&["v"])));
+        }
     }
     let mut blocks = Vec::new();
     let mut off = 0;
@@ -341,6 +350,9 @@ impl Encoder {
             put("power", &e.power, "action_gain", &e.gains);
             if gain_level() >= 2 {
                 put("boss_power", &e.boss, "action_gain_boss", &e.boss_gains);
+            }
+            for (n, v) in PROBES.iter().zip(&e.probes) {
+                put("power", &[], n, v);
             }
             LAST.with(|c| *c.borrow_mut() = Some(((idx.clone(), val.clone()), x.clone())));
             x

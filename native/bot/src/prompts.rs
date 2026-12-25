@@ -87,6 +87,7 @@ macro_rules! py_note {
 
 /// What changed in this version, newest first; each note ends "Based on: " + the one before.
 pub const VERSION_NOTE: &str = concat!(
+    "v77 + lab tooling (plays unchanged): probe.rs logs candidate inputs for the network (RL_GAIN=3). Based on: ",
     "v77 + lab tooling (plays unchanged): gain.rs also measures the build and each action against the ante's own boss (RL_GAIN=2, BRLW format 4). Based on: ",
     "v77 + lab tooling (plays unchanged): fast-play (rounds for the network's practice games) and gain.rs, the scoring gains the rlcore network may read (RL_GAIN=1). Based on: ",
     "v77 + lab tooling (plays unchanged): JEVLAB_FORK finishes the run many times from a shop decision (forked copies of the game, fresh luck, the rlcore network or v77 itself playing on) to compare its options. Based on: ",

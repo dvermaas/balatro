@@ -19,13 +19,26 @@ import train_bc as B  # noqa: E402
 import train_rl as T  # noqa: E402
 
 name, ck = sys.argv[1:3]
+like = next((a[7:] for a in sys.argv if a.startswith("--like=")), None)  # DIR replays the first games of this set: use its critic
 torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", 4)))
 ds = O.load(name)
 data, sc, ng = B.Data(ds), ds["schema"], len(ds["game_won"])
 c = os.path.join(T.ROOT, "runs/_rl/off", name, "cache")
 order = np.random.default_rng(5).permutation(ng)
 v = {k: np.zeros(len(ds["action"]), np.float32) for k in ("mix", "win")}
-for k, f in enumerate((order[:ng // 2], order[ng // 2:])):
+if like:
+    big = O.load(like)
+    n = len(ds["action"])
+    assert np.array_equal(ds["action"], big["action"][:n]) and np.array_equal(ds["money"], big["money"][:n]), "not the same games"
+    c2 = os.path.join(T.ROOT, "runs/_rl/off", like, "cache")
+    o2 = np.random.default_rng(5).permutation(len(big["game_won"]))
+    for k, f in enumerate((o2[:len(o2) // 2], o2[len(o2) // 2:])):
+        g = O.Games(big, B.Data(big), np.sort(f))
+        for w in v:
+            x = np.zeros(len(big["action"]), np.float32)
+            x[g.rows] = torch.load(os.path.join(c2, f"val_{k}_deep_{w}.pt"), weights_only=False)[0]
+            v[w] += x[:n]
+for k, f in enumerate((order[:ng // 2], order[ng // 2:]) if not like else ()):
     g = O.Games(ds, data, np.sort(f))
     for w in v:
         v[w][g.rows] = torch.load(os.path.join(c, f"val_{k}_deep_{w}.pt"), weights_only=False)[0]

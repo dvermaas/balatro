@@ -7,6 +7,7 @@
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 pub mod gain;
+pub mod probe;
 pub mod gs;
 pub mod iface;
 pub mod trace;

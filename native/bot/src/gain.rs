@@ -401,5 +401,6 @@ fn measure(g: &GameState, facing: bool) -> Extra {
             vec![margin as f32, (total - plain) as f32, to_next as f32, hands as f32 / 5.0, discards as f32 / 5.0]
         }
     };
-    Extra { power, gains: sorted(out), boss, boss_gains: sorted(out_boss) }
+    let probes = if rlcore::obs::gain_level() >= 3 { crate::probe::probe(g) } else { Vec::new() };
+    Extra { power, gains: sorted(out), boss, boss_gains: sorted(out_boss), probes }
 }
