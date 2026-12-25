@@ -1507,4 +1507,10 @@ What to trust:
   0.6 +0.05 and +0.19; made from e1 alone +0.15. d4 is too small to tell these apart. Made from three sets and scored on the fourth by its own advantages at 0.95 (win and progress): heads **+0.37** (+0.36, +0.47, +0.40, +0.27),
   inputs +0.27, both +0.35; one set makes nearly the same step as three (+0.34), and sets judged by the other critic score it the same. It is not "be surer" (the step that only scales the
   logits up scores +0.11 and overlaps with it by 0.00). Open: how much of it is wins.
+  **By wins alone it holds**: the lambda-0.95 step made from three sets, scored on the fourth by win - V: +0.36 points (+0.55, +0.38, +0.25, +0.26); lambda 0.6 +0.33, win - V alone (lambda 1) +0.28.
+  Lambda 0.95 makes the best step, by either score. **In real play one step is too small to see**: fast-play on the 4,000 comparison seeds, KL 0.004 3,096 wins (173/179), KL 0.016 3,108
+  (252/246, z = +0.3) against 3,102; the straight line says +0.7 and +1.4 points for SAMPLED games, the error is 0.5. Not sampled slips either (`where_gain.py`, e1): 0.27 of the 0.34 comes from the
+  15% of decisions whose top choice has a probability under 0.9 (KL 0.016 changes 26% of the top choices under 0.7, 7% at 0.7-0.9, none over 0.97).
+  One set of 19,200 games makes 94% of the gain of three, so smaller batches and many steps: `train_step.py`, run `rl-step` (6,400 games a step, lambda 0.95, one full-batch step of KL 0.006, momentum 0.7,
+  from the KL-0.016 step).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

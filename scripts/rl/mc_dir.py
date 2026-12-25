@@ -66,7 +66,7 @@ def grads(sets, ck, lams):
         for q in todo:
             if q == "win":  # who won, against a straight-line fit of it on V: no critic left in the direction, only in its noise
                 won = ds["game_won"][ds["game"][rows]].astype(np.float32)
-                b1, b0 = np.polyfit(v, won, 1)
+                b1, b0 = np.polyfit(v.astype(np.float64), won.astype(np.float64), 1)
                 a = won - (b0 + b1 * v)
             else:
                 a = O.gae(ds, rows, r, v, float(q))
