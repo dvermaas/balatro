@@ -1452,4 +1452,9 @@ What to trust:
 
   The last one costs what one critic costs, so `train_big.py --td 0.9` uses it: each half's targets take their values from the other half's critic. The critic's
   explained variance of the win hardly differs between these (0.124-0.130), so that number does not show it. Lambda 0.6-0.9 are level.
+- **Never refit a critic to its own last fit, again and again** (rl-pair, 4 iterations, thrown away): its explained variance of the win on new games fell
+  0.121, 0.107, 0.081, 0.067 (rl-gain's, fitted to results, stayed at 0.12-0.15) and the sampled win rate went nowhere (76.7, 75.3, 75.5, 74.7%). `critic_test.py iter.9x4`
+  shows the same on fixed games: 0.126, 0.105, 0.085, 0.071, the spread of its predictions 0.101 to 0.054, the agreement on swaps 0.40 to 0.32. At lambda 0.9 a target looks about ten decisions
+  ahead, so the results reach the early decisions only through the last critic, and the shrinking of every fit adds up. `--td` now fits to the results
+  first, every iteration, and then once to lambda-returns (the first row of that test). The first comparison missed it because it only did one round: test a learner's part the way the run will use it.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
