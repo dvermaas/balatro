@@ -1513,4 +1513,7 @@ What to trust:
   15% of decisions whose top choice has a probability under 0.9 (KL 0.016 changes 26% of the top choices under 0.7, 7% at 0.7-0.9, none over 0.97).
   One set of 19,200 games makes 94% of the gain of three, so smaller batches and many steps: `train_step.py`, run `rl-step` (6,400 games a step, lambda 0.95, one full-batch step of KL 0.006, momentum 0.7,
   from the KL-0.016 step).
+- **rl-step works: 3,188 wins against it31's 3,102 on the 4,000 comparison seeds after nine steps** (fast-play, 436/350, z = +3.1, ante +0.095 +- 0.019). Sampled wins by step (6,400 games each, error
+  0.5; it31's level over 76,800 games is 76.05%): 76.4, 76.7, 78.2, 77.8, 78.7, 78.1, 79.0, 78.2, 79.6. Each step's direction, scored by the wins of the next games it was
+  not made from (`held_out`, points per KL 0.001): +0.30 to +0.98 seven times out of eight, once -0.31. Joker swaps a game rose from 5.4 to 6.8, entropy fell from 0.123 to 0.117. An iteration takes 18 minutes, one with a critic refit 25. Weights `models/rl/step/rl-step-it9.brlw`.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
