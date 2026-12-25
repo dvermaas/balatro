@@ -31,6 +31,7 @@ Win rate over both fixed 2,000-seed sets (b2k + c2k, `samples/cloud-lab/seeds-*.
 | v76 | hands classified with Four Fingers, Shortcut and Smeared Joker | 62.7% | 7.48 |
 | v77 | rules correctness: Stone cards, The Arm, The Soul, Wraith (no harm, for the real game) | 62.8% | 7.48 |
 | v77+RL | a network trained by self-play makes every decision outside rounds (`models/rl/judge/it23.brlw`); v77 plays the rounds | **69.9%** | 7.33 |
+| v77+RL2 | the same, the network also sees how much each joker and planet raises the build's typical best hand (`models/rl/gain/it31.brlw`, `RL_GAIN=1`) | **80.6%** (80.0 / 81.3) | 7.64 |
 
 (v59 changed the simulator, so numbers before and after it are not strictly comparable.)
 
@@ -1404,6 +1405,14 @@ What to trust:
 - **`rl-gain` iteration 31 at full strength: 1,046 of 1,300 (80.5%) on c2k 0-1299** (it23 902, 228/84, z = +8.2; v77 on 0-899: 718 vs 561,
   223/66, z = +9.2; `models/rl/gain/it31.brlw`, needs `RL_GAIN=1`). `fast-play` on the 4,000 e16k seeds: 3,102 (77.6%; `g0` 2,745, it23 2,612).
   Averaging the weights of iterations 20, 25, 30, 31 changes nothing (3,087, 254/269).
+  **All 4,000 test games: 3,225 (80.6%): b2k 1,600, c2k 1,625**, against it23's 2,795 (c2k 357/130, z = +10.3) and v77's 2,511.
+
+  | set | wins | died antes 1-4 | 5-7 | 8 |
+  |---|---|---|---|---|
+  | b2k | 1,600 (it23 1,397, v77 1,254) | 69 (150, 87) | 188 (304, 351) | 143 (149, 308) |
+  | c2k | 1,625 (1,398, 1,257) | 77 (160, 81) | 197 (293, 370) | 101 (149, 292) |
+
+  No test seed among the 137,600 training seeds. Killers: Violet Vessel 163 of 775 losses, The Wall 68, The Needle 62, Big Blind 56.
 - **Boss-aware gains** (`RL_GAIN=2`, format 4, `gain.rs`): the same measures against the ante's own boss (its target, hands, discards, hand
   size, debuffs, levels, The Eye, The Mouth, The Psychic, Crimson Heart, Chicot), as 5 rows (`boss_power`) and one entry per action
   (`action_gain_boss`, vouchers included). 80 of 80 games identical after conversion, +15% time. Mean cost of the rule in
@@ -1413,4 +1422,10 @@ What to trust:
   disagreed (+6.2/+1.9) and in 4,000 real games each updated policy is level or worse: 3,082, 3,083, 3,046, 3,074 against iteration 31's 3,102
   (z -1.1, -0.8, -2.1, -1.2). At KL 0.03-0.12 the first-order estimate is not to be trusted, and near the top of what these inputs
   allow even 16,000 games give no step that wins more. The code stays (off without `RL_GAIN=2`).
+- **Score tests: a cheap test of an idea on recorded games** (`score_test.py`): for a feature f(state, action), the mean over games of
+  sum_t A_t (f(s_t, a_t) - E_pi f) is the slope of the result when the policy leans toward f; at an optimum it is 0. It tells the idea that
+  worked from the one that did not: on d3 the scoring gains of a joker swap give z = +20.7 / +11.8 with the critic's advantage and +3.4 / +4.9 with
+  the plain win; on d4 every gain, the boss's included, is within noise (win: |z| < 1.2). Iteration 31 has no simple habit left to fix: buying,
+  selling, rerolling, skipping or saving more or less, by money, ante, blind or jokers held, is worth under 0.01 points each. It enters the boss
+  of antes 4-8 with $50-64 unspent (lost games: $29-41), but rerolling more at the margin does not win more.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

@@ -71,3 +71,11 @@ without `JEVLAB_EXP` (v77's round search).
 
 Started with: `python scripts/rl/train_big.py rl-judge --init runs/_rl/ppo/rl-big/ckpt.pt --scale 2 --bin
 runs/_rl/bin/jevlab-rl20 --seed-data d1 --lam 0.2 --train heads --lr 0.001`; `--lr 0.0004` from iteration 11.
+
+## gain (run `rl-gain`: the same, on observations with the scoring gains, `RL_GAIN=1`)
+
+- `it31.brlw` (format 3): 80.6% of the 4,000 test games with v77's round search, 77.6% of 4,000 others with `fast-play`. **The best bot.**
+- `ckpt-it32.pt`: resumes the run (level at ~76% sampled wins since iteration 20). `curve.jsonl`: every iteration.
+
+From `judge/it23` through `add_gain.py` and one update on 16,000 games (`off_apply.py`, `headsp`, lr 4e-4, gain section x25), then
+`train_big.py` with `--lam 0.2 --train headsp --lr 0.0004 --lrn 25`, lr 2e-4 from iteration 16. 137,600 games in all.

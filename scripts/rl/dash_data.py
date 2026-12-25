@@ -23,12 +23,13 @@ OLD = os.path.join(ROOT, "docs/samples/cloud-lab/dash")
 STEPS = [
     ("judge", "Learning with a better judge", "Policy alone", "c2k-judge17", "54,400 games of self-play with a judge that generalises.", "hybrid"),
     ("judge_rs", "Better judge, inside the full bot", "Policy alone", "c2k-judge23-rs", "73,600 games of self-play; with round search, so compare with v77 (full). Over all 4,000 test games: 2,795 wins against 2,511.", "v77"),
-    ("gain", "Sees how much each joker helps", "Policy alone", "c2k-gain8-fast", "The network also gets, for every joker and planet card on offer, how much it would raise the best hand. 41,600 more games; still training.", "hybrid"),
-    ("gain_rs", "Sees how much each joker helps, inside the full bot", "Policy alone", "c2k-gain8-rs", "The same network with round search, so compare with v77 (full). Still training; the 4,000-game test comes when it levels off.", "v77"),
+    ("gain", "Sees how much each joker helps", "Policy alone", "c2k-gain31-fast", "The network also gets, for every joker and planet card on offer, how much it would raise the best hand. 115,200 more games.", "hybrid"),
+    ("gain_rs", "Sees how much each joker helps, inside the full bot", "Policy alone", "c2k-gain31-rs", "The same network with round search, so compare with v77 (full). Over all 4,000 test games: 3,225 wins against v77's 2,511.", "v77"),
 ]
 CURVES = [("rl-judge", "With the better judge", 0), ("rl-gain", "Seeing what jokers add", 73600 + 16000)]  # run, label, games it starts from
 LEARNED = [  # version, what it is, {seed set: lab run}
     ("v77+RL", "The learned network makes the shop decisions, v77 plays the rounds", {"fresh 2000": "b2k-judge23-rs", "fresh 2000 (2nd)": "c2k-judge23-rs"}),
+    ("v77+RL2", "The network also sees how much each joker and planet card raises its best hand", {"fresh 2000": "b2k-gain31-rs", "fresh 2000 (2nd)": "c2k-gain31-rs"}),
 ]
 RUNS = [("rl-cool", 6, "Old judge", 0), ("rl-judge", 0, "New judge", 0), ("rl-gain", 0, "New judge, sees what jokers add", 24)]  # run, rows to skip, label, iterations before it
 D3 = dict(iteration=24, run="d3", step_size="New judge, sees what jokers add", phase="warmup", games=16000, sampled_wins=10295, sampled_win_rate=0.6434, se=0.0038, mean_ante=7.145)  # off_gen.py d3
