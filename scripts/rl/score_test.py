@@ -162,7 +162,7 @@ def table(title, key, labels, top):
         g, se = x.mean(0), x.std(0) / ng ** 0.5 + 1e-12
         out.append((g, g / se, 100 * g * g / (2 * fis[key] / ng + 1e-9)))
     s = np.maximum(np.abs(out[0][1]), np.abs(out[1][1]))
-    ok = fis[key] > 300
+    ok = fis[key] > (5 if key == "gain" else 300)
     s[~ok] = 0
     print(f"\n{title}: {ok.sum()} features tested; |z|>3: gae {np.sum(np.abs(out[0][1][ok]) > 3)}, win {np.sum(np.abs(out[1][1][ok]) > 3)}"
           f"; spread of z: gae {out[0][1][ok].std():.2f}, win {out[1][1][ok].std():.2f}")
@@ -180,7 +180,7 @@ for w in adv:
         k = slice(q * 3 * nF, (q + 1) * 3 * nF)
         g, f = acc[w]["gain"][:, k].mean(0), fis["gain"][k] / ng
         se = acc[w]["gain"][:, k].std(0) / ng ** 0.5
-        ok = f > 0.02
+        ok = f > 5 / ng
         print(f"{bn} ({w}): best small steps together worth {100 * np.sum((g[ok] ** 2 - se[ok] ** 2) / (2 * f[ok])):+.3f} points (noise removed), at KL {np.sum(g[ok] ** 2 / (2 * f[ok]) ):.4f} a game")
 table("money features of an action", "cost", CF, 9)
 for q, (lab, _) in BK.items():

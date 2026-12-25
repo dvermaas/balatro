@@ -1430,4 +1430,13 @@ What to trust:
   of antes 4-8 with $50-64 unspent (lost games: $29-41), but rerolling more at the margin does not win more.
   Forced rerolls (`JEVLAB_RLREROLL`, 4,000 e4k games, `fast-play`) agree: down to $25 3,022 wins against 3,102 (314/394, z = -3.0; 13 forced
   rerolls a game, 4.5 purchases from them), down to $40 3,095 (265/272). The unspent money is not a leak.
+- **Nine more inputs about each action, all worth nothing** (`probe.rs`, `RL_GAIN=3`, 9,600 of d4's games replayed identically with them logged; score tests):
+  the gain on 48 deals, its worst quarter, the shortfall against the next boss and ante 8's, the chance to beat the boss, the gain with four more
+  cards drawn (discards), with growing jokers grown to ante 8, a tarot's effect on the deck, a playing card's. No |z| over 3 with either advantage
+  (the joker gains had +20.7 before the network could see them). The network has what this kind of input can give.
+- **The critic's opinion of a single action is mostly noise** (d4). Two critics trained on different 6,000-game sets agree on V(after) - V(before)
+  at a correlation of 0.26 for joker swaps, 0.20 for buys, 0.16 for packs, 0.07 for consumables. Against a baseline from the other critic, the
+  result moves 0.17 of what the critic says for a swap (z = +7.4), 0.29 for a buy (+6.6), 0.13 for a pack (+3.9), 0.04 for leaving the shop. (Against its own baseline the
+  slope is ~0.6, but noise alone gives 0.5.) PPO at lambda 0.2 learns from exactly these differences: a steadier critic is the next lever
+  (`critic_test.py`).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
