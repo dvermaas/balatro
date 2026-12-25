@@ -7,7 +7,8 @@ Each iteration: play --games fresh games with the sampled policy; advantages by 
 BEFORE these; the PPO update; then a new critic, fitted from scratch on the last --buffer games. --init: any run's ckpt.pt
 (its actor, logits times --scale); --seed-data: an off_gen.py set played by exactly that policy, for the first critic.
 --td L (0.9): two critics, one per half of the games, fitted to lambda-returns that take their values from the OTHER half's last critic;
-their mean judges the new games. Twice the agreement on single actions of one critic fitted to the results (critic_test.py).
+their mean judges the new games. On single actions it agrees with an independent critic at 0.36-0.45 where one critic fitted to the
+results has 0.22-0.32 (swaps, items, packs, rerolls; critic_test.py).
 Everything is in runs/_rl/ppo/NAME (ckpt.pt, curve.jsonl, weights/, buffer/); a killed iteration is replayed."""
 import argparse
 import json

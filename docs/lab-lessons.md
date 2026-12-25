@@ -1439,7 +1439,7 @@ What to trust:
   result moves 0.17 of what the critic says for a swap (z = +7.4), 0.29 for a buy (+6.6), 0.13 for a pack (+3.9), 0.04 for leaving the shop. (Against its own baseline the
   slope is ~0.6, but noise alone gives 0.5.) PPO at lambda 0.2 learns from exactly these differences: a steadier critic is the next lever
   (`critic_test.py`).
-- **A steadier critic, twice as good at single actions** (`critic_test.py`; trained on 12,800 of d4's games, scored on the other 3,200; agreement of its
+- **A steadier critic: agreement on single actions up by a quarter (swaps) to two thirds (items, packs, rerolls)** (`critic_test.py`; trained on 12,800 of d4's games, scored on the other 3,200; agreement of its
   V(after) - V(before) with that of a critic trained on rl-gain's last 16,000 games / the true effect it shows, in points):
 
   | critic | swap | buy/sell | item | pack | card | reroll |
