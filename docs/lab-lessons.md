@@ -1502,4 +1502,9 @@ What to trust:
 - **Round play is close to its ceiling: +3 points with perfect foresight** (it31 at full strength, c2k 0-449, 352 wins): `rs-oracle` (the bot sees the coming cards, a measurement
   only) 365 wins (20/7, z = +2.5), +0.104 +- 0.041 ante; the honest deeper search (`rs-depth2=16,rs-depth2-hl=3`) 350 (1/3), twice as slow. The losses that are left
   come from the shops, whatever share of them ends close to the target.
+- **76,800 games of it31, learnt at lambda 0.95** (sets e1-e4, `mc_dir.py`, `mc_cross.py`). Critics of 73,600 games have an EV of the win of 0.154-0.165, like those of 43,200 (0.160): more
+  games no longer help them. The step made from all four sets (KL 0.001), scored on d4 by the win: heads +0.14 +- 0.16, inputs +0.17 +- 0.15, both +0.17 +- 0.15; at lambda
+  0.6 +0.05 and +0.19; made from e1 alone +0.15. d4 is too small to tell these apart. Made from three sets and scored on the fourth by its own advantages at 0.95 (win and progress): heads **+0.37** (+0.36, +0.47, +0.40, +0.27),
+  inputs +0.27, both +0.35; one set makes nearly the same step as three (+0.34), and sets judged by the other critic score it the same. It is not "be surer" (the step that only scales the
+  logits up scores +0.11 and overlaps with it by 0.00). Open: how much of it is wins.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

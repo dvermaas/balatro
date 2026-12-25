@@ -1,7 +1,7 @@
 """The way to more wins from many games of one policy, mostly by who won (lambda near 1). Stages, each resumable:
 
   python scripts/rl/mc_dir.py critics e1,e2,e3,e4        two critics (the buffers' games + half of the sets); each judges the other half's sets
-  python scripts/rl/mc_dir.py grads e1,e2,.. CKPT 0.95,0.6   per set and lambda: the summed policy gradient and its squares
+  python scripts/rl/mc_dir.py grads e1,e2,.. CKPT 0.95,0.6   per set and lambda (or `win`: win - V alone): the summed policy gradient and its squares
   python scripts/rl/mc_dir.py sum e1,e2 0.95 OUT.pt      sets together, for dir_test.py's file=NAME:OUT.pt:part (scored on d4, never used here)
 Sets: off_gen.py's, sampled from CKPT at temperature 1."""
 import os
@@ -64,7 +64,12 @@ def grads(sets, ck, lams):
         v = np.load(cache(s, "mc_v.npy"))[rows]
         adv = {}
         for q in todo:
-            a = O.gae(ds, rows, r, v, float(q))
+            if q == "win":  # who won, against a straight-line fit of it on V: no critic left in the direction, only in its noise
+                won = ds["game_won"][ds["game"][rows]].astype(np.float32)
+                b1, b0 = np.polyfit(v, won, 1)
+                a = won - (b0 + b1 * v)
+            else:
+                a = O.gae(ds, rows, r, v, float(q))
             adv[q] = torch.from_numpy((a - a[idx].mean()).astype(np.float32))
         m = N.net_from_state(torch.load(ck, map_location="cpu", weights_only=False)["actor"])
         ps = [(k, p) for k, p in m.named_parameters() if not k.startswith("flat.v.")]
