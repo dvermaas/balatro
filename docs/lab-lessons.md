@@ -1492,4 +1492,11 @@ What to trust:
   | 43,200, four passes | 0.159 | 1.5 (6.5) | 1.5 (4.3) | 0.8 (7.7) | 0.8 (4.7) | 1.6 (7.2) | 2.2 (14.0) |
 
   Games help on everything but vouchers (2.1 to 1.8); size, dropout and passes do not. Judge a critic by the true effect it shows, not by its EV (dropout 0.4 has the best EV and nearly the worst effects).
+- **A better critic alone does not point to more wins at it31** (`dir_test.py`, critics of 43,200 games on d4; believes / really won, points per step of KL 0.001): lambda 0.2 heads +0.23 /
+  -0.11 +- 0.16, inputs +0.18 / +0.03 +- 0.15; lambda 0.6 heads +0.25 / +0.01, inputs +0.20 / +0.17; lambda 0.95 heads +0.30 / +0.16. The four directions made at
+  lambda 0.95 so far are all positive (+0.12, +0.08, +0.20, +0.16) but share the same games and none is clear alone: 8,000 games are too few to find the direction at that lambda.
+  Next: many more games of it31 and lambda 0.95, tested on d4 before any training.
+- **No good choice is hiding among those the policy has written off** (`rare_test.py`, d4). 84% of the choices are played at a probability over 0.9, 0.09% at one under 0.01. Of 85 named
+  actions with 40+ plays at a probability under 0.1, none did well beyond noise (best: Emperor from a pack, +8.0 points, z = +1.8). It does show the critic wrong about sales: a sure
+  joker sale raises its V by 1.6 points while those games end 3.2 points under the V before it (the average choice: about 1.2 under).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
