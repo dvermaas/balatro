@@ -1543,4 +1543,6 @@ What to trust:
 
   Against today's step +0.30 +- 0.10 and +0.40 +- 0.05 over the four folds. It is conjugate gradients on (Fisher + mu x today's scaling), the Fisher from 60,000 decisions (two forward passes and a backward one, 13 s an iteration on 4 cores), and it still
   grew at the last iteration tried. Now `train_step.py --natural 10 --mu 0.03`; run `rl-nat` goes on from rl-step2's iteration 38 (rl-step2's twelve steps: 81.6% sampled, no gain) with KL 0.003 and momentum 0.8.
+- **rl-nat, six natural steps**: sampled wins 81.3 (before the first), 81.7, 82.4, 83.1, 82.4, 83.2%; `held_out` +0.54, +0.18, +0.67, +0.21, +0.43, +0.53 for a step of KL 0.003 (rl-step2: +0.08 for 0.002). Comparison seeds: it44 3,347
+  against the mean of it18-26's 3,298 (345/296, z = +1.9) and step2 it35's 3,323 (321/297). `models/rl/nat/it44.brlw`.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

@@ -89,3 +89,9 @@ From `judge/it23` through `add_gain.py` and one update on 16,000 games (`off_app
 - `mc-s2.brlw`: where the run started: gain/it31 plus one step of KL 0.016 from 76,800 recorded games. `rl-step-curve.jsonl`: every iteration.
 
 Started with: `python scripts/rl/train_step.py rl-step --init runs/_rl/ppo/mc-s2.pt --bin runs/_rl/bin/jevlab-rl21 --seed-sets e4,e3,e2` (the rest are the defaults).
+
+## nat (run `rl-nat`, `scripts/rl/train_step.py --natural 10`: natural-gradient steps; format 3, `RL_GAIN=1`)
+
+- `it44.brlw`: after six natural steps from `rl-step2`'s iteration 38: 3,347 of the 4,000 others with `fast-play` (step's mean of it18-26 3,298). `curve.jsonl`: every iteration (38 on is this run).
+
+Started with `scripts/rl/run/chunk_nat.sh` on `rl-step2`'s checkpoint and buffer.
