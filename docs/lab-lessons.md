@@ -1518,4 +1518,6 @@ What to trust:
   0.5; it31's level over 76,800 games is 76.05%): 76.4, 76.7, 78.2, 77.8, 78.7, 78.1, 79.0, 78.2, 79.6. Each step's direction, scored by the wins of the next games it was
   not made from (`held_out`, points per KL 0.001): +0.30 to +0.98 seven times out of eight, once -0.31. Joker swaps a game rose from 5.4 to 6.8, entropy fell from 0.123 to 0.117. An iteration takes 18 minutes, one with a critic refit 25. Weights `models/rl/step/rl-step-it9.brlw`.
   **Full strength, all 4,000 test games: 3,301 (82.5%) against it31's 3,225**: b2k 1,645 / 1,600 (208/163), c2k 1,656 / 1,625 (173/142); together 381/305, z = +2.9. The run goes on.
+  **After eighteen steps: 3,294 on the comparison seeds (82.4%)**, against it9's 3,188 (394/288, z = +4.1) and it31's 3,102 (481/289, z = +6.9). Sampled wins by three steps: 77.1, 78.2, 79.0, 80.0, 80.1,
+  81.7%. Swaps a game went back from 7.0 (step 8) to 5.5 (step 15). `models/rl/step/rl-step-it18.brlw`; not yet played at full strength.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

@@ -83,6 +83,7 @@ From `judge/it23` through `add_gain.py` and one update on 16,000 games (`off_app
 ## step (run `rl-step`, `scripts/rl/train_step.py`: few big steps along the final results; format 3, `RL_GAIN=1`)
 
 - `rl-step-it9.brlw`: after nine steps of 6,400 games: **82.5% of the 4,000 test games with v77's round search (3,301; it31 3,225), the best bot**; 79.7% of 4,000 others with `fast-play` (it31 77.6%).
+- `rl-step-it18.brlw`: after eighteen steps: 82.4% of the 4,000 others with `fast-play` (3,294; it9 3,188). Not yet played at full strength.
 - `mc-s2.brlw`: where the run started: gain/it31 plus one step of KL 0.016 from 76,800 recorded games. `rl-step-curve.jsonl`: every iteration.
 
 Started with: `python scripts/rl/train_step.py rl-step --init runs/_rl/ppo/mc-s2.pt --bin runs/_rl/bin/jevlab-rl21 --seed-sets e4,e3,e2` (the rest are the defaults).
