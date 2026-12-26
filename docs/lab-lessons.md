@@ -1516,8 +1516,11 @@ What to trust:
   from the KL-0.016 step).
 - **rl-step works: 3,188 wins against it31's 3,102 on the 4,000 comparison seeds after nine steps** (fast-play, 436/350, z = +3.1, ante +0.095 +- 0.019). Sampled wins by step (6,400 games each, error
   0.5; it31's level over 76,800 games is 76.05%): 76.4, 76.7, 78.2, 77.8, 78.7, 78.1, 79.0, 78.2, 79.6. Each step's direction, scored by the wins of the next games it was
-  not made from (`held_out`, points per KL 0.001): +0.30 to +0.98 seven times out of eight, once -0.31. Joker swaps a game rose from 5.4 to 6.8, entropy fell from 0.123 to 0.117. An iteration takes 18 minutes, one with a critic refit 25. Weights `models/rl/step/rl-step-it9.brlw`.
+  not made from (`held_out`, points of win and progress a game for the whole step of KL 0.006, to first order): +0.30 to +0.98 seven times out of eight, once -0.31. Joker swaps a game rose from 5.4 to 6.8, entropy fell from 0.123 to 0.117. An iteration takes 18 minutes, one with a critic refit 25. Weights `models/rl/step/rl-step-it9.brlw`.
   **Full strength, all 4,000 test games: 3,301 (82.5%) against it31's 3,225**: b2k 1,645 / 1,600 (208/163), c2k 1,656 / 1,625 (173/142); together 381/305, z = +2.9. The run goes on.
   **After eighteen steps: 3,294 on the comparison seeds (82.4%)**, against it9's 3,188 (394/288, z = +4.1) and it31's 3,102 (481/289, z = +6.9). Sampled wins by three steps: 77.1, 78.2, 79.0, 80.0, 80.1,
   81.7%. Swaps a game went back from 7.0 (step 8) to 5.5 (step 15). `models/rl/step/rl-step-it18.brlw`; not yet played at full strength.
+  **It levels off at 82% after about 18 steps**: sampled wins of steps 16-26 81.7, 81.8, 82.0, 81.6%; on the comparison seeds it26 3,261 (293/326 against it18, z = -1.3), the mean of the weights of
+  it18-26 (`avg_weights.py`) 3,298 (222/218 against it18; 295/258 against it26, z = +1.6). The direction's `held_out` fell from +0.37 +- 0.13 a step (steps 2-9) over +0.18 +- 0.08 (10-18) to +0.10 +- 0.09 (19-26): 6,400 games and momentum 0.7
+  no longer find the way against the noise. Next, `rl-step2`: from that mean, KL 0.002 a step and momentum 0.9 (about ten steps' games in each direction).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
