@@ -212,14 +212,17 @@ def main():
         TB.save_part(os.path.join(d, "buffer", str(it)), ds, rows, gs["games"], dim)
         del ds, batch, bs
         ck["iter"] = it + 1
-        if ck["iter"] % c.critic_every == 0:
-            critic = fit_critic()
         row["seconds"] = time.time() - t0
         ck["curve"].append(row)
         ck.update(actor=m.state_dict(), g=g, sq=sq, d=s_ if c.natural else None, critic=dict(cfg=critic.cfg, state=critic.state_dict()))
         T.atomic_torch(ck, cp)
         T.atomic_write(os.path.join(d, "curve.jsonl"), "".join(json.dumps(x) + "\n" for x in ck["curve"]))
         shutil.rmtree(traj, ignore_errors=True)
+        if ck["iter"] % c.critic_every == 0:  # after the save: a machine lost here costs a refit, not the games
+            critic = fit_critic()
+            row["seconds"] = time.time() - t0
+            ck["critic"] = dict(cfg=critic.cfg, state=critic.state_dict())
+            T.atomic_torch(ck, cp)
         last = row["seconds"]
         print(json.dumps({k: round(x, 4) if isinstance(x, float) else x for k, x in row.items()}), flush=True)
 
