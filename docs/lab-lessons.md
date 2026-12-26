@@ -1532,4 +1532,15 @@ What to trust:
   Measured (1,600 seeds x 4 sampled games of the mean of it18-26): one game's win correlates 0.48 with another's of its seed, 0.61 with the mean of the other three. Raising V by c[ante] x how the mates did (c 0.77 at ante 1 down
   to 0.10 at ante 8) cuts the squared advantage at lambda 0.95 from 0.027 to 0.009 at ante 1, but only from 0.021 to 0.018 at ante 7; the gradient's noise falls by 16% (as good as 19% more games), same-seed grouping included.
   The gradient of all 6,400 games is still mostly noise: its squared size is only 1.1-1.2 times what noise alone gives.
+- **The natural gradient makes twice the gain of the same games** (`step_shape.py`, e1-e4 at it31: the step from three sets, KL 0.001, scored on the fourth by who won / by lambda 0.95):
+
+  | step along the same gradient | by who won | by 0.95 |
+  |---|---|---|
+  | gradient / sqrt(squares), every run so far | +0.36 | +0.35 |
+  | gradient x squares^-p, p = 0 / 0.25 / 0.75 | +0.32 / +0.34 / +0.35 | +0.29 / +0.31 / +0.37 |
+  | natural, mu 0.3, 4 iterations (no more after that) | +0.52 | +0.55 |
+  | natural, mu 0.03, 2 / 4 / 8 iterations | +0.44 / +0.62 / **+0.66** | +0.50 / +0.67 / **+0.74** |
+
+  Against today's step +0.30 +- 0.10 and +0.40 +- 0.05 over the four folds. It is conjugate gradients on (Fisher + mu x today's scaling), the Fisher from 60,000 decisions (forward differences and one backward pass, 13 s an iteration on 4 cores), and it still
+  grew at the last iteration tried. Now `train_step.py --natural 10 --mu 0.03`; run `rl-nat` goes on from rl-step2's iteration 38 (rl-step2's twelve steps: 81.6% sampled, no gain) with KL 0.003 and momentum 0.8.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
