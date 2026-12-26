@@ -82,9 +82,9 @@ From `judge/it23` through `add_gain.py` and one update on 16,000 games (`off_app
 
 ## step (run `rl-step`, `scripts/rl/train_step.py`: few big steps along the final results; format 3, `RL_GAIN=1`)
 
-- `rl-step-it9.brlw`: after nine steps of 6,400 games: **82.5% of the 4,000 test games with v77's round search (3,301; it31 3,225), the best bot**; 79.7% of 4,000 others with `fast-play` (it31 77.6%).
+- `rl-step-it9.brlw`: after nine steps of 6,400 games: **82.5% of the 4,000 test games with v77's round search (3,301; it31 3,225)**; 79.7% of 4,000 others with `fast-play` (it31 77.6%).
 - `rl-step-it18.brlw`: after eighteen steps: 82.4% of the 4,000 others with `fast-play` (3,294; it9 3,188). Not yet played at full strength.
-- `rl-step-avg18-26.brlw`: the mean of the weights of steps 18-26, where the run levelled off: 3,298 of the 4,000 others with `fast-play`. `scripts/rl/run/mk_step2.py` starts `rl-step2` from it.
+- `rl-step-avg18-26.brlw`: the mean of the weights of steps 18-26, where the run levelled off: **84.7% of the 4,000 test games (3,387), the best bot**; 82.5% of the 4,000 others with `fast-play` (3,298). `scripts/rl/run/mk_step2.py` starts `rl-step2` from it.
 - `rl-step-ckpt.pt`: resumes the run at iteration 23 (copy to `runs/_rl/ppo/rl-step/ckpt.pt`; without the buffer and sets e2-e4 the next critic fit needs new games: raise `--critic-every` until the buffer has filled).
 - `mc-s2.brlw`: where the run started: gain/it31 plus one step of KL 0.016 from 76,800 recorded games. `rl-step-curve.jsonl`: every iteration.
 

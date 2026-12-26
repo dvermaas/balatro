@@ -26,12 +26,14 @@ STEPS = [
     ("gain", "Sees how much each joker helps", "Policy alone", "c2k-gain31-fast", "The network also gets, for every joker and planet card on offer, how much it would raise the best hand. 115,200 more games.", "hybrid"),
     ("gain_rs", "Sees how much each joker helps, inside the full bot", "Policy alone", "c2k-gain31-rs", "The same network with round search, so compare with v77 (full). Over all 4,000 test games: 3,225 wins against v77's 2,511.", "v77"),
     ("step_rs", "Learns from who won, not from the judge, inside the full bot", "Policy alone", "c2k-step9-rs", "The same network trained further in few, big steps that follow the final results of 6,400 games each. Over all 4,000 test games: 3,301 wins against 3,225 before.", "v77"),
+    ("stepavg_rs", "The same after 26 steps, inside the full bot", "Policy alone", "c2k-stepavg-rs", "The average of the last nine versions of that training run. Over all 4,000 test games: 3,387 wins.", "v77"),
 ]
 CURVES = [("rl-judge", "With the better judge", 0), ("rl-gain", "Seeing what jokers add", 73600 + 16000)]  # run, label, games it starts from
 LEARNED = [  # version, what it is, {seed set: lab run}
     ("v77+RL", "The learned network makes the shop decisions, v77 plays the rounds", {"fresh 2000": "b2k-judge23-rs", "fresh 2000 (2nd)": "c2k-judge23-rs"}),
     ("v77+RL2", "The network also sees how much each joker and planet card raises its best hand", {"fresh 2000": "b2k-gain31-rs", "fresh 2000 (2nd)": "c2k-gain31-rs"}),
     ("v77+RL3", "The same network, trained further on who won each game instead of the judge's opinion", {"fresh 2000": "b2k-step9-rs", "fresh 2000 (2nd)": "c2k-step9-rs"}),
+    ("v77+RL4", "The same training after 26 steps, the average of its last nine versions", {"fresh 2000": "b2k-stepavg-rs", "fresh 2000 (2nd)": "c2k-stepavg-rs"}),
 ]
 RUNS = [("rl-cool", 6, "Old judge", 0), ("rl-judge", 0, "New judge", 0), ("rl-gain", 0, "New judge, sees what jokers add", 24),
         ("rl-step", 0, "Learns from who won", 56)]  # run, rows to skip, label, iterations before it

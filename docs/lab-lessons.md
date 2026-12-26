@@ -33,6 +33,7 @@ Win rate over both fixed 2,000-seed sets (b2k + c2k, `samples/cloud-lab/seeds-*.
 | v77+RL | a network trained by self-play makes every decision outside rounds (`models/rl/judge/it23.brlw`); v77 plays the rounds | **69.9%** | 7.33 |
 | v77+RL2 | the same, the network also sees how much each joker and planet raises the build's typical best hand (`models/rl/gain/it31.brlw`, `RL_GAIN=1`) | **80.6%** (80.0 / 81.3) | 7.64 |
 | v77+RL3 | the same network, trained further in big steps along who won instead of the critic's opinion (`models/rl/step/rl-step-it9.brlw`, `RL_GAIN=1`) | **82.5%** (82.3 / 82.8) | 7.72 |
+| v77+RL4 | the same run after 26 steps, the mean of the last nine weights (`models/rl/step/rl-step-avg18-26.brlw`, `RL_GAIN=1`) | **84.7%** (84.6 / 84.8) | 7.74 |
 
 (v59 changed the simulator, so numbers before and after it are not strictly comparable.)
 
@@ -1522,5 +1523,6 @@ What to trust:
   81.7%. Swaps a game went back from 7.0 (step 8) to 5.5 (step 15). `models/rl/step/rl-step-it18.brlw`; not yet played at full strength.
   **It levels off at 82% after about 18 steps**: sampled wins of steps 16-26 81.7, 81.8, 82.0, 81.6%; on the comparison seeds it26 3,261 (293/326 against it18, z = -1.3), the mean of the weights of
   it18-26 (`avg_weights.py`) 3,298 (222/218 against it18; 295/258 against it26, z = +1.6). The direction's `held_out` fell from +0.37 +- 0.13 a step (steps 2-9) over +0.18 +- 0.08 (10-18) to +0.10 +- 0.09 (19-26): 6,400 games and momentum 0.7
-  no longer find the way against the noise. Next, `rl-step2`: from that mean, KL 0.002 a step and momentum 0.9 (about ten steps' games in each direction).
+  no longer find the way against the noise. **That mean at full strength, all 4,000 test games: 3,387 (84.7%)**, b2k 1,692, c2k 1,695; against it9 327/241 (z = +3.6), against it31 430/268 (z = +6.1). Its 613
+  losses: 28, 23, 18, 42, 59, 76, 139, 228 at antes 1-8. Next, `rl-step2`: from that mean, KL 0.002 a step and momentum 0.9 (about ten steps' games in each direction).
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).

@@ -11,8 +11,8 @@ git history up to `4628654`. See README.md for setup.
   improving, and JEV mostly went with the code's recommendations (the user's observation from the real-game
   runs), so it cannot add beyond them. JEV comes back once the bot has better behaviour to offer it. Until
   then the work is code-only (no JEV, no API key) in the simulator: `jevlab`, the lab method below.
-- **Learning beat v77: 82.5% of the 4,000 test games (2026-12-25; b2k 82.3%, c2k 82.8%)**, v77 62.8%. A network makes every decision
-  outside rounds, v77's round search plays the rounds: `RL_GAIN=1 JEVLAB_RLPOLICY=models/rl/step/rl-step-it9.brlw jevlab ... --arm F` (without
+- **Learning beat v77: 84.7% of the 4,000 test games (2026-12-26; b2k 84.6%, c2k 84.8%)**, v77 62.8%. A network makes every decision
+  outside rounds, v77's round search plays the rounds: `RL_GAIN=1 JEVLAB_RLPOLICY=models/rl/step/rl-step-avg18-26.brlw jevlab ... --arm F` (without
   `RL_GAIN=1` every game errors at once). Trained by self-play (`scripts/rl/train_step.py`, before it `train_big.py`; `native/rlcore`, weights in `models/rl/`);
   what made it work: a critic that generalises (`rl-judge`, 69.9%), then inputs that say how much each joker or planet raises the build's
   typical best hand (`rl-gain`, `gain.rs`, 80.6%), then learning from the final results instead of the critic's opinion (`rl-step`: lambda 0.95,
