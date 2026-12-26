@@ -1529,4 +1529,7 @@ What to trust:
   for a step of KL 0.002. If anything +0.1 points a step; the run goes on in the background.
 - **The seed decides half of who wins**: on the comparison seeds the wins of five weights of this run (it9, it18, it26, mean, step2 it35) correlate 0.45-0.62; 2,549 of the 4,000 seeds are won by all five, 225 by none. A better baseline from
   other games of the same seed is unbiased (their luck does not depend on this game's choices): `mates.py` measures how much less noisy the gradient gets.
+  Measured (1,600 seeds x 4 sampled games of the mean of it18-26): one game's win correlates 0.48 with another's of its seed, 0.61 with the mean of the other three. Raising V by c[ante] x how the mates did (c 0.77 at ante 1 down
+  to 0.10 at ante 8) cuts the squared advantage at lambda 0.95 from 0.027 to 0.009 at ante 1, but only from 0.021 to 0.018 at ante 7; the gradient's noise falls by 16% (as good as 19% more games), same-seed grouping included.
+  The gradient of all 6,400 games is still mostly noise: its squared size is only 1.1-1.2 times what noise alone gives.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
