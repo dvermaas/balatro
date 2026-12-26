@@ -1525,4 +1525,8 @@ What to trust:
   it18-26 (`avg_weights.py`) 3,298 (222/218 against it18; 295/258 against it26, z = +1.6). The direction's `held_out` fell from +0.37 +- 0.13 a step (steps 2-9) over +0.18 +- 0.08 (10-18) to +0.10 +- 0.09 (19-26): 6,400 games and momentum 0.7
   no longer find the way against the noise. **That mean at full strength, all 4,000 test games: 3,387 (84.7%)**, b2k 1,692, c2k 1,695; against it9 327/241 (z = +3.6), against it31 430/268 (z = +6.1). Its 613
   losses: 28, 23, 18, 42, 59, 76, 139, 228 at antes 1-8. Next, `rl-step2`: from that mean, KL 0.002 a step and momentum 0.9 (about ten steps' games in each direction).
+- **rl-step2, nine steps** (from the mean of it18-26, KL 0.002, momentum 0.9): 3,323 on the comparison seeds against 3,298 (306/281, z = +1.0); sampled wins 81.8% (rl-step's last eight 81.8%); `held_out` +0.10 +- 0.04
+  for a step of KL 0.002. If anything +0.1 points a step; the run goes on in the background.
+- **The seed decides half of who wins**: on the comparison seeds the wins of five weights of this run (it9, it18, it26, mean, step2 it35) correlate 0.45-0.62; 2,549 of the 4,000 seeds are won by all five, 225 by none. A better baseline from
+  other games of the same seed is unbiased (their luck does not depend on this game's choices): `mates.py` measures how much less noisy the gradient gets.
 - A JEV benchmark of the current bot on the real game, to see whether the lab gains carry over (last: v23).
